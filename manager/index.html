@@ -893,7 +893,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.29 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.30 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
     </div>
   </nav>
 
@@ -10765,7 +10765,7 @@ function renderStats(el, actions) {
   const previsionAnnuelle = moyMensuelle * 12;
 
   // Stats marchés
-  const marchesPassés = (db.marches||[]).filter(m=>m.ca>0);
+  const marchesPassés = marchesParJour().filter(m=>m.ca>0);   // un marché sur plusieurs jours compte chaque jour
   const caMarches = marchesPassés.reduce((s,m)=>s+(m.ca||0),0);
   const moyMarche = marchesPassés.length>0 ? caMarches/marchesPassés.length : 0;
   const prochainsMarchés = (db.marches||[]).filter(m=>m.date>=todayISO()&&!m.ca);
@@ -12149,6 +12149,58 @@ function updateURSSAF() {
   document.getElementById('urssaf-result').innerHTML = urssafCalc(ca);
 }
 
+// ===================== MARCHÉS SUR PLUSIEURS JOURS : chaque jour séparé (aucun total des jours) =====================
+// Rien n'est enregistré : les jours sont calculés à l'affichage depuis la date de début, la date de fin et les tickets de caisse.
+function marcheMulti(m){ return !!(m && m.date && m.dateFin && m.dateFin > m.date); }
+function marcheDates(m){
+  const out = []; if(!m || !m.date) return out;
+  const fin = marcheMulti(m) ? m.dateFin : m.date;
+  const d = new Date(m.date + 'T12:00:00');
+  for(let i = 0; i < 31; i++){ const ds = dISO(d); out.push(ds); if(ds >= fin) break; d.setDate(d.getDate() + 1); }
+  return out;
+}
+function caisseJour(ds){
+  const t = (db.caisseHistory||[]).filter(h => h.date === ds);
+  return {ca: Math.round(t.reduce((a, h) => a + (Number(h.total)||0), 0)*100)/100, n: t.length};
+}
+function jourCourt(ds){ const s = new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', {weekday:'short', day:'numeric'}); return s.charAt(0).toUpperCase() + s.slice(1); }
+// Liste « un marché-jour = une entrée » pour les statistiques : un marché d'un jour reste tel quel (CA saisi) ;
+// un marché sur plusieurs jours donne une entrée par jour avec le CA des tickets de ce jour (coût de la place sur le 1er jour).
+// Sans aucun ticket (anciens marchés), on garde la fiche telle quelle avec son CA saisi.
+function marchesParJour(){
+  const out = [];
+  (db.marches||[]).forEach(m => {
+    if(!marcheMulti(m)){ out.push(m); return; }
+    const jours = marcheDates(m).map(d => ({d, ...caisseJour(d)}));
+    if(!jours.some(j => j.n > 0)){ out.push(m); return; }
+    jours.forEach((j, i) => out.push({...m, date: j.d, dateFin: null, ca: j.ca, prixPlace: i === 0 ? (m.prixPlace||0) : 0, _jour: i+1, _nbJours: jours.length, _calc: true}));
+  });
+  return out;
+}
+// Cellule CA de la liste des marchés
+function marcheCaTd(m){
+  if(!marcheMulti(m)) return `<td style="text-align:right;font-weight:800;color:${m.ca>0?'var(--accent)':'var(--muted)'};">${m.ca>0?m.ca+'€':'—'}</td>`;
+  const lignes = marcheDates(m).map(d => { const c = caisseJour(d); return `<div style="white-space:nowrap;">${jourCourt(d)} : <span style="color:${c.ca>0?'var(--accent)':'var(--muted)'};">${c.ca>0?c.ca.toFixed(2).replace('.00','')+' €':'—'}</span></div>`; }).join('');
+  const saisi = (m.ca||0) > 0 ? `<div style="font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap;" title="CA saisi à la main dans la fiche (non mélangé au calcul par jour)">✍️ saisi : ${m.ca} €</div>` : '';
+  return `<td style="text-align:right;font-weight:800;font-size:12px;">${lignes}${saisi}</td>`;
+}
+// Ventes Marché : pour un marché sur plusieurs jours, une ligne par jour (les jours suivants sont des lignes d'affichage, non enregistrées)
+function marchesLignesParJour(ventes){
+  const norm = x => String(x||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const out = [...ventes];
+  ventes.forEach(v => {
+    const m = (db.marches||[]).find(x => (v.marcheId != null && x.id === v.marcheId) || (x.date === v.date && norm(x.ville) === norm(v.marche)));
+    if(!marcheMulti(m) || m.statut === 'annule' || v.date !== m.date) return;
+    const ds = marcheDates(m);
+    v._jourLbl = 'jour 1/' + ds.length;
+    ds.slice(1).forEach((d, i) => {
+      if((db.ventesMarche||[]).some(x => x.date === d && norm(x.marche) === norm(v.marche))) return;
+      out.push({id: null, date: d, marche: v.marche, designation: v.designation || 'Ventes produits divers', totalEsp: 0, totalCb: 0, totalOther: 0, total: 0, autoCreated: true, marcheId: m.id, _virtuel: true, _jourLbl: 'jour ' + (i+2) + '/' + ds.length});
+    });
+  });
+  return out;
+}
+
 function formatDateMarche(dateStr) {
   if(!dateStr) return '—';
   const d = new Date(dateStr + 'T12:00:00');
@@ -13461,7 +13513,8 @@ function autoStatutMarches() {
   let changed = false;
   (db.marches||[]).forEach(m => {
     if(m.statutManuel)return;
-    if((m.ca||0) > 0 && m.statut !== 'annule' && m.statut !== 'done') {
+    const caJours = marcheMulti(m) ? marcheDates(m).reduce((a, d) => a + caisseJour(d).ca, 0) : 0;   // seulement pour savoir si le marché a eu des ventes
+    if(((m.ca||0) > 0 || caJours > 0) && m.statut !== 'annule' && m.statut !== 'done') {
       m.statut = 'done';
       changed = true;
     }
@@ -13481,7 +13534,7 @@ function renderMarches(el, actions) {
   const aVenir = sorted.filter(m => m.date >= today).sort((a,b)=>a.date.localeCompare(b.date));
   const passes = sorted.filter(m => m.date < today).sort((a,b)=>b.date.localeCompare(a.date)); // récent en haut
 
-  const totalCA = sorted.reduce((s,m)=>s+(m.ca||0),0);
+  const totalCA = marchesParJour().reduce((s,m)=>s+(m.ca||0),0);   // marchés sur plusieurs jours : CA de chaque jour
   const totalCost = sorted.reduce((s,m)=>s+(m.prixPlace||0),0);
   const done = sorted.filter(m=>m.statut==='done');
   const upcoming = sorted.filter(m=>m.statut==='upcoming');
@@ -13513,7 +13566,7 @@ function renderMarches(el, actions) {
     <td>${payBadge(m.paiement)}</td>
     <td style="font-size:12px;color:var(--muted);">${m.installation||'—'}</td>
     <td style="font-size:12px;white-space:nowrap;">${m.horaires||'—'}</td>
-    <td style="text-align:right;font-weight:800;color:${m.ca>0?'var(--accent)':'var(--muted)'};">${m.ca>0?m.ca+'€':'—'}</td>
+    ${marcheCaTd(m)}
     <td style="font-size:12px;">${m.notes?`<span style="color:${m.notes==='ANNULE'?'var(--danger)':m.notes==='NUL'?'#ff8888':m.notes==='MOYEN'?'var(--warn)':'var(--muted)'};">${m.notes}</span>`:'—'}</td>
     <td>${statusBadge(m)}</td>
     <td style="display:flex;gap:4px;" onclick="event.stopPropagation()">
@@ -13568,7 +13621,7 @@ function renderMarches(el, actions) {
     ${(() => {
       // Fiche récap par ville : classement rentabilité
       const byVille = {};
-      sorted.filter(m=>m.statut==='done' || (m.statut==='upcoming' && (m.ca||0)>0)).forEach(m => {
+      marchesParJour().filter(m=>m.statut==='done' || (m.statut==='upcoming' && (m.ca||0)>0)).forEach(m => {
         if(!byVille[m.ville]) byVille[m.ville] = {nb:0, ca:0, cout:0, best:0, worst:Infinity};
         const v = byVille[m.ville];
         v.nb++;
@@ -14263,7 +14316,7 @@ function renderTrophees(el, actions) {
   const cashProd = prodsByCA[0];
 
   // === MARCHÉ STAR ===
-  const marchesFaits = (db.marches||[]).filter(m=>m.ca>0);
+  const marchesFaits = marchesParJour().filter(m=>m.ca>0);   // un marché sur plusieurs jours compte chaque jour
   const bestMarche = [...marchesFaits].sort((a,b)=>b.ca-a.ca)[0];
   const villeStats = {};
   marchesFaits.forEach(m => {
@@ -15406,23 +15459,24 @@ function renderVentesMarche(el, actions) {
         <table>
           <thead><tr><th>Date</th><th>Marché</th><th>Désignation</th><th>Paiements</th><th style="text-align:right">Total</th><th></th></tr></thead>
           <tbody>
-            ${[...ventes].sort((a,b)=>b.date.localeCompare(a.date)).map(v=>{
+            ${marchesLignesParJour(ventes).sort((a,b)=>b.date.localeCompare(a.date)).map(v=>{
               // SYNCHRO AUTO : si tickets caisse présents ET (autoCreated OU date correspond à un marché du Planning)
               const hasCaisse = (db.caisseHistory||[]).some(h => h.date === v.date);
               const hasMarcheInPlanning = (db.marches||[]).some(m => m.date === v.date);
               const isSynchro = !v.manualOverride && (v.autoCreated || v.marcheId || hasMarcheInPlanning) && hasCaisse;
               const vDisplay = managerMarketDisplay(v);
               const tot = venteTotal(vDisplay);
+              const nT = (db.caisseHistory||[]).filter(h => h.date === v.date).length;
               return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
               <td style="font-size:12px;font-weight:600;">${formatDateMarche(v.date)}</td>
-              <td style="font-weight:700;">${v.marche||'—'} ${v.manualOverride?'<strong>✏️ CORRIGÉ</strong>':''} ${isSynchro?`<span title="Paiements synchronisés depuis la caisse" style="font-size:9px;padding:2px 6px;border-radius:8px;background:rgba(155,89,182,.15);color:#9b59b6;font-weight:700;margin-left:4px;">🔄 AUTO</span>`:''}</td>
+              <td style="font-weight:700;">${v.marche||'—'}${v._jourLbl?` <span style="font-size:10px;color:var(--muted);font-weight:600;">· ${v._jourLbl}</span>`:''} ${v.manualOverride?'<strong>✏️ CORRIGÉ</strong>':''} ${isSynchro?`<span title="Paiements synchronisés depuis la caisse" style="font-size:9px;padding:2px 6px;border-radius:8px;background:rgba(155,89,182,.15);color:#9b59b6;font-weight:700;margin-left:4px;">🔄 AUTO</span>`:''}</td>
               <td style="font-size:12px;">${v.designation||'—'}</td>
               <td style="font-size:12px;">${payCell(vDisplay)}</td>
-              <td style="text-align:right;font-weight:800;color:var(--accent);">${tot.toFixed(2)}€</td>
+              <td style="text-align:right;font-weight:800;color:var(--accent);">${tot.toFixed(2)}€${nT?`<div style="font-size:10px;color:var(--muted);font-weight:600;">${nT} ticket${nT>1?'s':''}</div>`:''}</td>
               <td style="white-space:nowrap;" onclick="event.stopPropagation()">
                 ${hasCaisse ? `<button class="btn btn-secondary btn-sm" onclick="openDetailTicketsMarche('${v.date}','${(v.marche||'').replace(/'/g,"\\'")}')" title="Voir tickets caisse du jour" style="border-color:#9b59b6;color:#9b59b6;">📋</button>` : ''}
-                <button class="btn btn-secondary btn-sm" onclick="openEditVenteMarche(${v.id})" title="Modifier">✏️</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteVenteMarche(${v.id})" title="Supprimer">🗑️</button>
+                ${v._virtuel ? '' : `<button class="btn btn-secondary btn-sm" onclick="openEditVenteMarche(${v.id})" title="Modifier">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteVenteMarche(${v.id})" title="Supprimer">🗑️</button>`}
               </td>
             </tr>`;
             }).join('')}
