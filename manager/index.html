@@ -893,7 +893,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.30 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.31 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
     </div>
   </nav>
 
@@ -12201,6 +12201,29 @@ function marchesLignesParJour(ventes){
   return out;
 }
 
+// ===================== VENTES MARCHÉ : pièces vendues par rubrique (calcul à l'affichage, rien n'est enregistré) =====================
+// Rubrique = champ « categorie » de la ligne du ticket ; quantité = champ « qty » de la ligne.
+// « Autre » (ventes rapides) : une entrée par prix. « Libre » : « Libre / hors catalogue ». Pack 3 minimaux : 3 pièces de Minimaux.
+function piecesParRubrique(ds){
+  const M = new Map();
+  const add = (cle, n) => M.set(cle, (M.get(cle)||0) + n);
+  (db.caisseHistory||[]).filter(h => h.date === ds).forEach(h => (h.items||[]).forEach(i => {
+    const q = Number(i.qty) || 1;
+    if(i._isPack){ if(!i._packDetailed) add('Minimaux', 3*q); return; }   // pack détaillé : les pièces sont déjà sur leurs propres lignes
+    const c = String(i.categorie || '').trim();
+    if(i._isLibre || c === 'Libre'){ add('Libre / hors catalogue', q); return; }
+    if(c === 'Autre'){ const pr = Math.round((Number(i.price)||0)*100)/100; add('Autre ' + String(pr).replace('.', ',') + '€', q); return; }
+    add(c || 'Sans rubrique', q);
+  }));
+  return [...M.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function piecesParRubriqueHTML(ds){
+  const l = piecesParRubrique(ds); if(!l.length) return '';
+  const tot = l.reduce((a, e) => a + e[1], 0);
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  return l.map(([k, n]) => k.startsWith('Autre ') ? esc(k) + ' ×' + n : esc(k) + ' <b>' + n + '</b>').join(' · ') + ' <span style="color:var(--muted);">(' + tot + ' pièce' + (tot>1?'s':'') + ')</span>';
+}
+
 function formatDateMarche(dateStr) {
   if(!dateStr) return '—';
   const d = new Date(dateStr + 'T12:00:00');
@@ -15478,7 +15501,7 @@ function renderVentesMarche(el, actions) {
                 ${v._virtuel ? '' : `<button class="btn btn-secondary btn-sm" onclick="openEditVenteMarche(${v.id})" title="Modifier">✏️</button>
                 <button class="btn btn-danger btn-sm" onclick="deleteVenteMarche(${v.id})" title="Supprimer">🗑️</button>`}
               </td>
-            </tr>`;
+            </tr>${(() => { const ph = piecesParRubriqueHTML(v.date); return ph ? `<tr><td></td><td colspan="5" style="font-size:11px;padding:0 8px 8px;color:var(--text);">🧩 ${ph}</td></tr>` : ''; })()}`;
             }).join('')}
           </tbody>
         </table>
