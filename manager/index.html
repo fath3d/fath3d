@@ -893,7 +893,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.31 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.32 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
     </div>
   </nav>
 
@@ -12224,6 +12224,20 @@ function piecesParRubriqueHTML(ds){
   return l.map(([k, n]) => k.startsWith('Autre ') ? esc(k) + ' ×' + n : esc(k) + ' <b>' + n + '</b>').join(' · ') + ' <span style="color:var(--muted);">(' + tot + ' pièce' + (tot>1?'s':'') + ')</span>';
 }
 
+// Popup « Pièces par rubrique » d'un jour de marché (même calcul que piecesParRubrique : rien n'est enregistré)
+function openPiecesJour(ds, marche){
+  const l = piecesParRubrique(ds);
+  if(!l.length){ showToast('Aucun ticket ce jour-là', false); return; }
+  const tot = l.reduce((a, e) => a + e[1], 0);
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  openModal(`<div class="modal-title">🧩 ${esc(marche || 'Marché')} — ${formatDateMarche(ds)}</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Pièces vendues par rubrique (d'après les tickets de caisse de ce jour)</div>
+    <div style="max-height:60vh;overflow-y:auto;">
+      ${l.map(([k, n]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:14px;"><span>${esc(k)}</span><strong>${k.startsWith('Autre ') ? '×' : ''}${n}</strong></div>`).join('')}
+      <div style="display:flex;justify-content:space-between;gap:12px;padding:9px 10px;font-size:15px;font-weight:900;color:var(--accent);"><span>Total pièces</span><span>${tot}</span></div>
+    </div>
+    <div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button></div>`);
+}
 function formatDateMarche(dateStr) {
   if(!dateStr) return '—';
   const d = new Date(dateStr + 'T12:00:00');
@@ -14108,6 +14122,23 @@ function boutiqueEntree(liste, ym, premiereSiAvant) {
   l.forEach(e => { if(e.depuis <= ym) r = e; });
   return r || (premiereSiAvant ? (l[0] || null) : null);
 }
+// Jour de début du contrat d'une boutique (1 = mois calendaire). Réglage « jourDebutContrat » ; par défaut Video Gamers = 17, les autres = 1.
+function boutiqueJourContrat(id) {
+  const c = boutiqueCfg(id), j = c ? Number(c.jourDebutContrat) : NaN;
+  if(Number.isInteger(j) && j >= 1 && j <= 28) return j;
+  return boutiqueNom(id) === 'Video Gamers' ? 17 : 1;
+}
+function ymAdd(ym, n) { const a = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + n; return (a + Math.floor(m / 12)) + '-' + String(((m % 12) + 12) % 12 + 1).padStart(2, '0'); }
+// Mois de DÉBUT de la période de contrat d'une ligne : avec une date, selon le jour ; sans date, le mois enregistré.
+function lignePeriodeYM(v, J) {
+  if(v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) { const ym = v.date.slice(0, 7); return Number(v.date.slice(8, 10)) >= J ? ym : ymAdd(ym, -1); }
+  return moisYM(Number(v.annee) || 2026, v.mois);
+}
+function periodeContratLabel(ym, J) {
+  const d1 = new Date(ym + '-' + String(J).padStart(2, '0') + 'T12:00:00'), d2 = new Date(ymAdd(ym, 1) + '-' + String(J - 1).padStart(2, '0') + 'T12:00:00');
+  const f = (d, an) => d.toLocaleDateString('fr-FR', an ? {day: 'numeric', month: 'short', year: 'numeric'} : {day: 'numeric', month: 'short'});
+  return f(d1, d1.getFullYear() !== d2.getFullYear()) + ' → ' + f(d2, true);
+}
 function boutiqueLoyer(id, ym) {
   const c = boutiqueCfg(id); if(!c) return 0;
   const e = boutiqueEntree(c.loyers, ym, false);
@@ -14153,6 +14184,10 @@ function openReglagesBoutiques() {
     const inRub = rubs.map(r => `<label style="font-size:11px;color:var(--muted);">${r.nom} (%)<br><input type="number" id="rt-r-${b.id}-${r.id}" min="0" max="100" step="0.5" value="${(tAct.rubriques && tAct.rubriques[r.id] !== undefined && tAct.rubriques[r.id] !== '') ? tAct.rubriques[r.id] : tAct.defaut}" style="width:70px;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);"></label>`).join(' ');
     return `<div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
       <div style="font-weight:800;margin-bottom:8px;">${b.nom}${b.ville ? ' <span style="font-weight:400;color:var(--muted);font-size:12px;">— ' + b.ville + '</span>' : ''}</div>
+      <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin-bottom:10px;">
+        <label style="font-size:11px;color:var(--muted);">Jour de début du contrat (1 = mois calendaire)<br><input type="number" id="rj-${b.id}" min="1" max="28" step="1" value="${boutiqueJourContrat(b.id)}" style="width:90px;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;"></label>
+        <button class="btn btn-primary btn-sm" onclick="reglJourContrat('${b.id}')">Enregistrer</button>
+      </div>
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Loyer mensuel</div>
       ${lLoyers}
       <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin:6px 0 12px;">
@@ -14179,6 +14214,13 @@ function reglFin() {
   saveData();
   if(typeof currentPage !== 'undefined' && currentPage === 'boutiques') render('boutiques');
   openReglagesBoutiques();
+}
+function reglJourContrat(id) {
+  const j = Number(document.getElementById('rj-' + id).value);
+  if(!Number.isInteger(j) || j < 1 || j > 28) { showToast('Jour entre 1 et 28', false); return; }
+  const c = boutiqueCfgStore(id); if(!c) return;
+  c.jourDebutContrat = j;
+  reglFin();
 }
 function reglAjoutLoyer(id) {
   const m = document.getElementById('rl-m-' + id).value, v = Number(document.getElementById('rl-v-' + id).value);
@@ -14681,17 +14723,20 @@ function renderBoutiques(el, actions) {
 function recapBoutiqueCouleur(id) { return BOUTIQUE_COLORS[id] || boutiqueExtraColor(id) || (id === 'boutC' ? '#9b59b6' : 'var(--accent)'); }
 // Boutiques présentes un mois : une vente ce mois-là, ou un loyer en vigueur (mois déjà commencé). Archivées : seulement si ventes.
 function recapBoutiquesMois(m, lignesMois) {
-  const ym = recapYM(m), echu = ym <= ymCourant();
+  const ym = recapYM(m);
   const ids = [];
   const add = id => { if(id && !ids.includes(id)) ids.push(id); };
   add('boutB'); boutiquesExtra().forEach(b => add(b.id)); lignesMois.forEach(v => add(v.boutique));
   return ids.map(id => {
-    const lignes = lignesMois.filter(v => v.boutique === id);
+    // Boutique à contrat décalé (ex. Video Gamers du 17 au 16) : une période = un récap, rattachée à son mois de début
+    const J = boutiqueJourContrat(id);
+    const lignes = J > 1 ? (db.boutiquesVentes || []).filter(v => v.boutique === id && lignePeriodeYM(v, J) === ym) : lignesMois.filter(v => v.boutique === id);
+    const echu = J > 1 ? (ym + '-' + String(J).padStart(2, '0') <= todayISO()) : (ym <= ymCourant());
     const loyer = echu ? boutiqueLoyer(id, ym) : 0;
     if(!lignes.length && !(loyer > 0)) return null;
     const brut = moneyB(lignes.reduce((a, v) => a + (Number(v.prixVente) || 0) * (v.qty || 1), 0));
     const comm = moneyB(lignes.reduce((a, v) => a + (Number(v.comm) || 0), 0));
-    return {id, nom: boutiqueNom(id), couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
+    return {id, nom: boutiqueNom(id), periode: J > 1 ? periodeContratLabel(ym, J) : '', couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
   }).filter(Boolean);
 }
 function recapLigneHTML(v) {
@@ -14713,7 +14758,7 @@ function recapLigneHTML(v) {
 function recapBoutiqueHTML(r) {
   return `<div style="border:1px solid var(--border);border-left:4px solid ${r.couleur};border-radius:10px;padding:10px 12px;margin:0 0 10px 0;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
-      <div style="font-size:18px;font-weight:900;color:${r.couleur};">${r.nom}</div>
+      <div style="font-size:18px;font-weight:900;color:${r.couleur};">${r.nom}${r.periode ? ` <span style="font-size:13px;font-weight:700;">— ${r.periode}</span>` : ''}</div>
       <div style="display:flex;gap:14px;font-size:12px;flex-wrap:wrap;">
         <span style="color:var(--muted);">Loyer : <strong style="color:var(--danger);">${r.loyer>0?'-':''}${r.loyer.toFixed(2)}€</strong></span>
         <span style="color:var(--muted);">Brut : <strong style="color:var(--text);">${r.brut.toFixed(2)}€</strong></span>
@@ -14788,6 +14833,7 @@ function boutiqueFormHtml(p, v) {
         </select>
       </div>
     </div>
+    <div class="form-group"><label class="form-label">Date de la vente <span style="color:var(--muted);font-size:10px;">(facultatif — sert à la période de contrat de Video Gamers, du 17 au 16 ; si remplie, le mois ci-dessus suit cette date)</span></label><input type="date" class="form-input" id="${p}-date" value="${v && v.date ? v.date : ''}"></div>
     <div class="form-group"><label class="form-label">Produit</label><input class="form-input" id="${p}-produit" ${v ? `value="${v.produit || ''}"` : 'placeholder="Ex: DRAGON CHINOIS"'}></div>
     <div class="form-group" id="${p}-vgprod-wrap" style="display:none;"><label class="form-label">Produit du stock Video Gamers <span style="color:var(--muted);font-size:10px;">(le stock baisse à l'enregistrement)</span></label>
       <select class="form-select" id="${p}-vgprod" data-init="${v ? (v.productId || '') : ''}" onchange="vgPickProduct('${p}')"></select>
@@ -14834,6 +14880,7 @@ function doAddBoutiqueVente() {
   let commVal = calcBoutiqueComm(boutiqueVal, prixVal * qty, formYm('bv'), rub);
   if(commVal === null || (manuel && boutiqueVal !== 'boutB')) commVal = +commInput.value || 0;
   window._lastBoutiqueMois = moisVal;   // mémorise le dernier mois choisi
+  const dVente = (document.getElementById('bv-date').value || '').trim();
   const v = {
     annee: Number(document.getElementById("bv-year").value), recapEligible: true,
     id: db.nextBoutiqueVenteId++,
@@ -14845,6 +14892,7 @@ function doAddBoutiqueVente() {
     prixVente: prixVal,
     comm: commVal,
   };
+  if(dVente) { v.date = dVente; v.annee = Number(dVente.slice(0, 4)); v.mois = MOIS_ORDER[Number(dVente.slice(5, 7)) - 1]; }
   { // stock Video Gamers
     const _sel = document.getElementById('bv-vgprod');
     const _pid = (_sel && boutiqueVal === vgBoutiqueId()) ? (Number(_sel.value) || 0) : 0;
@@ -14901,6 +14949,8 @@ function doEditBoutiqueVente(id) {
   v.qty = Math.max(1, parseInt(document.getElementById('bve-qty').value)||1);
   v.prixVente = +document.getElementById('bve-prix').value;
   v.comm = +document.getElementById('bve-comm').value;
+  { const dv = (document.getElementById('bve-date').value || '').trim();
+    if(dv) { v.date = dv; v.annee = Number(dv.slice(0, 4)); v.mois = MOIS_ORDER[Number(dv.slice(5, 7)) - 1]; } else delete v.date; }
   if(boutiqueRubriques(v.boutique).length) v.categorie = document.getElementById('bve-rubrique').value || '';
   saveData(); closeModal(); showToast('Vente mise à jour ✅', true); render('boutiques');
 }
@@ -15497,11 +15547,12 @@ function renderVentesMarche(el, actions) {
               <td style="font-size:12px;">${payCell(vDisplay)}</td>
               <td style="text-align:right;font-weight:800;color:var(--accent);">${tot.toFixed(2)}€${nT?`<div style="font-size:10px;color:var(--muted);font-weight:600;">${nT} ticket${nT>1?'s':''}</div>`:''}</td>
               <td style="white-space:nowrap;" onclick="event.stopPropagation()">
-                ${hasCaisse ? `<button class="btn btn-secondary btn-sm" onclick="openDetailTicketsMarche('${v.date}','${(v.marche||'').replace(/'/g,"\\'")}')" title="Voir tickets caisse du jour" style="border-color:#9b59b6;color:#9b59b6;">📋</button>` : ''}
+                ${hasCaisse ? `<button class="btn btn-secondary btn-sm" onclick="openDetailTicketsMarche('${v.date}','${(v.marche||'').replace(/'/g,"\\'")}')" title="Voir tickets caisse du jour" style="border-color:#9b59b6;color:#9b59b6;">📋</button>
+                <button class="btn btn-secondary btn-sm" onclick="openPiecesJour('${v.date}','${(v.marche||'').replace(/'/g,"\\'")}')" title="Pièces vendues par rubrique" style="border-color:#16a085;color:#16a085;">🧩</button>` : ''}
                 ${v._virtuel ? '' : `<button class="btn btn-secondary btn-sm" onclick="openEditVenteMarche(${v.id})" title="Modifier">✏️</button>
                 <button class="btn btn-danger btn-sm" onclick="deleteVenteMarche(${v.id})" title="Supprimer">🗑️</button>`}
               </td>
-            </tr>${(() => { const ph = piecesParRubriqueHTML(v.date); return ph ? `<tr><td></td><td colspan="5" style="font-size:11px;padding:0 8px 8px;color:var(--text);">🧩 ${ph}</td></tr>` : ''; })()}`;
+            </tr>`;
             }).join('')}
           </tbody>
         </table>
