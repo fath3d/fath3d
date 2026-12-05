@@ -893,7 +893,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.33 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.34 ✅ (multi-plateaux · flèches ▲▼ file · historique replié)</div>
     </div>
   </nav>
 
@@ -2443,13 +2443,14 @@ function renderCaisseMarche(el, actions) {
               }).join('');
             })()}
             ${filteredProds.map(p=>{
-              const stock = p.stocks.marche||0;
-              const stockMaison = p.stocks.maison||0;
+              const stock = (p.stocks||{}).marche||0;
+              const stockMaison = (p.stocks||{}).maison||0;
               const viaMaison = stock===0 && stockMaison>0;   // réassort physique non saisi : vendable, pris sur la Maison
-              const vendable = stock>0 || viaMaison;
-              const stockColor = viaMaison?'var(--muted)':stock===0?'var(--danger)':stock<=2?'var(--warn)':'var(--success)';
-              const stockBg = viaMaison?'rgba(136,136,136,.12)':stock===0?'rgba(255,68,68,.15)':stock<=2?'rgba(255,176,32,.15)':'rgba(68,204,136,.15)';
-              const bord = (stock===0 && !viaMaison)?'rgba(255,68,68,.3)':'var(--border)';
+              const sansStock = stock===0 && stockMaison===0; // stock pas encore créé : vendable quand même, aucun stock ne bouge
+              const vendable = true;
+              const stockColor = (viaMaison||sansStock)?'var(--muted)':stock<=2?'var(--warn)':'var(--success)';
+              const stockBg = (viaMaison||sansStock)?'rgba(136,136,136,.12)':stock<=2?'rgba(255,176,32,.15)':'rgba(68,204,136,.15)';
+              const bord = 'var(--border)';
               return `
               <div onclick="${vendable?`caisseAddProduct(${p.id})`:'void(0)'}"
                 style="background:var(--card);border:2px solid ${bord};border-radius:10px;padding:12px;cursor:${vendable?'pointer':'not-allowed'};text-align:center;transition:all .15s;opacity:${vendable?'1':'.5'};"
@@ -2458,7 +2459,7 @@ function renderCaisseMarche(el, actions) {
                 <div style="font-size:12px;font-weight:700;">${p.name}</div>
                 <div style="font-size:13px;font-weight:800;color:var(--accent);margin-top:4px;">${p.price}€</div>
                 <div style="margin-top:6px;padding:2px 8px;border-radius:20px;background:${stockBg};display:inline-block;">
-                  <span style="font-size:11px;font-weight:800;color:${stockColor};" ${viaMaison?'title="0 au marché : la vente sera prise sur le stock maison"':''}>${viaMaison?'🏠 '+stockMaison:stock===0?'Épuisé':stock+' restants'}</span>
+                  <span style="font-size:11px;font-weight:800;color:${stockColor};" ${viaMaison?'title="0 au marché : la vente sera prise sur le stock maison"':sansStock?'title="Aucun stock : la vente sera marquée « stock non créé »"':''}>${viaMaison?'🏠 '+stockMaison:sansStock?'⚠️':stock+' restants'}</span>
                 </div>
               </div>`;
             }).join('')}
@@ -2548,9 +2549,7 @@ function caisseAddProduct(productId) {
   const p = db.products.find(x=>x.id===productId);
   if(!p) return;
   const existing = caisseCart.find(x=>x.id===productId);
-  const stockDispo = (p.stocks.marche||0) + (p.stocks.maison||0);   // marché d'abord, puis maison (réassort physique non saisi)
-  const currentQty = existing ? existing.qty : 0;
-  if(currentQty >= stockDispo) { showToast('Stock marché insuffisant !', false); return; }
+  // Pas de limite : marché d'abord, puis maison, le reste est vendu « stock non créé » (aucun stock ne bouge)
   if(existing) existing.qty++;
   else caisseCart.push({id:p.id, name:p.name, price:p.price, emoji:p.emoji, qty:1, categorie:p.categorie});
   renderCaisseMarche(document.getElementById('content'), document.getElementById('topbar-actions'));
@@ -5168,12 +5167,13 @@ function sachetMove(p, delta, raison){
 }
 // Mention « pris sur stock maison » d'une ligne de ticket (item._prisMaison = nb de pièces prises en Maison)
 function prisMaisonTxt(n, qty){ n=Number(n)||0; if(n<=0) return ''; return n>=(Number(qty)||1) ? ' (pris sur stock maison)' : ` (dont ${n} pris sur stock maison)`; }
-function prisMaisonBadge(n, qty){ const t=prisMaisonTxt(n, qty); return t ? `<span style="color:#e0a14a;font-size:11px;font-weight:600;">${t}</span>` : ''; }
+function sansStockTxt(n, qty){ n=Number(n)||0; if(n<=0) return ''; return n>=(Number(qty)||1) ? ' ⚠️ stock non créé' : ` ⚠️ (dont ${n} stock non créé)`; }
+function prisMaisonBadge(n, qty, sans){ const t=prisMaisonTxt(n, qty), u=sansStockTxt(sans, qty); return (t ? `<span style="color:#e0a14a;font-size:11px;font-weight:600;">${t}</span>` : '') + (u ? `<span style="color:var(--danger);font-size:11px;font-weight:700;">${u}</span>` : ''); }
 // Remise en stock d'une ligne de ticket supprimée/remplacée : la part prise en Maison retourne en Maison
 function caisseRemettreStock(p, it, raison){
-  const qty = it.qty||1;
+  const qty = Math.max(0, (it.qty||1) - Math.max(0, Number(it._sansStock)||0));   // la part « stock non créé » ne remet rien
   const m = Math.min(Math.max(0, Number(it._prisMaison)||0), qty);
-  if(qty - m > 0 || m === 0) {
+  if(qty - m > 0) {
     const avant = p.stocks.marche||0;
     p.stocks.marche = avant + (qty - m);
     logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, raison);
@@ -5201,15 +5201,17 @@ function caisseValider() {
   // Si le marché ne suffit pas, le reste est pris sur le stock MAISON (réassort physique non saisi)
   caisseCart.forEach(item => {
     const p = db.products.find(x=>x.id===item.id);
-    delete item._prisMaison;
+    delete item._prisMaison; delete item._sansStock;
     if(p) {
-      const avant = p.stocks.marche||0;
+      const st = p.stocks || {};
+      const avant = st.marche||0;
       const surMarche = Math.min(avant, item.qty);
       const reste = item.qty - surMarche;
-      const avantMaison = p.stocks.maison||0;
+      const avantMaison = st.maison||0;
       const surMaison = Math.min(avantMaison, reste);
-      if(surMarche > 0 || surMaison === 0) {
-        p.stocks.marche = Math.max(0, avant - item.qty);
+      const sansStock = reste - surMaison;   // vendu sans stock : rien n'est déduit
+      if(surMarche > 0) {
+        p.stocks.marche = avant - surMarche;
         logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, 'Vente caisse marché');
       }
       if(surMaison > 0) {
@@ -5217,6 +5219,7 @@ function caisseValider() {
         logStockChange(p.id, p.name, 'maison', avantMaison, p.stocks.maison, 'Vente caisse marché (pris sur stock maison)');
         item._prisMaison = surMaison;
       }
+      if(sansStock > 0) item._sansStock = sansStock;
     }
   });
 
@@ -7076,9 +7079,10 @@ function openRecapJour(dateChoisie) {
       const cat = item.categorie || 'Sans catégorie';
       if(!parCat[cat]) parCat[cat] = {};
       const key = item.name;
-      if(!parCat[cat][key]) parCat[cat][key] = { name: item.name, qty: 0, ca: 0, maison: 0 };
+      if(!parCat[cat][key]) parCat[cat][key] = { name: item.name, qty: 0, ca: 0, maison: 0, sans: 0 };
       parCat[cat][key].qty += (item.qty || 1);
       parCat[cat][key].maison += Number(item._prisMaison) || 0;
+      parCat[cat][key].sans += Number(item._sansStock) || 0;
       parCat[cat][key].ca += (item.price || 0) * (item.qty || 1);
     });
     // Déduire les promos du ticket sur la bonne catégorie
@@ -7161,7 +7165,7 @@ function openRecapJour(dateChoisie) {
                   </div>
                 ` : `
                   <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px dashed rgba(150,150,150,.15);">
-                    <span>${p.name}${prisMaisonBadge(p.maison, p.qty)}</span>
+                    <span>${p.name}${prisMaisonBadge(p.maison, p.qty, p.sans)}</span>
                     <span style="display:flex;gap:10px;align-items:center;">
                       <span style="font-weight:700;color:var(--accent);min-width:30px;text-align:right;">×${p.qty}</span>
                       <span style="color:var(--muted);font-size:11px;min-width:70px;text-align:right;">${fmtEur(p.ca)}</span>
@@ -7194,9 +7198,10 @@ function exportRecapJourPDF(date) {
       const cat = item.categorie || 'Sans catégorie';
       if(!parCat[cat]) parCat[cat] = {};
       const key = item.name;
-      if(!parCat[cat][key]) parCat[cat][key] = { name: item.name, qty: 0, ca: 0, maison: 0 };
+      if(!parCat[cat][key]) parCat[cat][key] = { name: item.name, qty: 0, ca: 0, maison: 0, sans: 0 };
       parCat[cat][key].qty += (item.qty || 1);
       parCat[cat][key].maison += Number(item._prisMaison) || 0;
+      parCat[cat][key].sans += Number(item._sansStock) || 0;
       parCat[cat][key].ca += (item.price || 0) * (item.qty || 1);
     });
     if(t.promosDiscount > 0 && Array.isArray(t.promosApplied)) {
@@ -7236,7 +7241,7 @@ function exportRecapJourPDF(date) {
           <thead><tr style="background:#fafafa;"><th style="text-align:left;padding:6px 10px;font-size:11px;color:#555;">Produit</th><th style="text-align:center;padding:6px 10px;font-size:11px;color:#555;width:80px;">Quantité</th><th style="text-align:right;padding:6px 10px;font-size:11px;color:#555;width:90px;">CA</th></tr></thead>
           <tbody>
             ${items.map((p,i) => `<tr style="background:${i%2===0?'#fff':'#fafafa'};">
-              <td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #eee;${p.isPromo?'color:#0a7d4a;font-weight:700;':''}">${p.isPromo?'🎁 ':''}${p.name}${p.isPromo?'':prisMaisonTxt(p.maison, p.qty)}</td>
+              <td style="padding:6px 10px;font-size:12px;border-bottom:1px solid #eee;${p.isPromo?'color:#0a7d4a;font-weight:700;':''}">${p.isPromo?'🎁 ':''}${p.name}${p.isPromo?'':prisMaisonTxt(p.maison, p.qty)+sansStockTxt(p.sans, p.qty)}</td>
               <td style="padding:6px 10px;text-align:center;font-weight:700;font-size:14px;border-bottom:1px solid #eee;">${p.isPromo?'—':p.qty}</td>
               <td style="padding:6px 10px;text-align:right;font-size:12px;border-bottom:1px solid #eee;${p.isPromo?'color:#0a7d4a;font-weight:700;':''}">${fmtEur(p.ca)}</td>
             </tr>`).join('')}
@@ -7313,7 +7318,7 @@ function openCaisseHistory() {
           <div style="background:var(--bg);border-radius:6px;overflow:hidden;">
             ${(h.items||[]).map((it, idx)=>`
               <div style="display:flex;align-items:center;padding:6px 9px;${idx < h.items.length-1?'border-bottom:1px solid var(--border);':''}">
-                <span style="flex:1;font-size:12px;">${it.qty}× ${it.name}${prisMaisonBadge(it._prisMaison, it.qty)} <span style="color:var(--muted);font-size:11px;">· ${(it.price||0).toFixed(2)}€</span></span>
+                <span style="flex:1;font-size:12px;">${it.qty}× ${it.name}${prisMaisonBadge(it._prisMaison, it.qty, it._sansStock)} <span style="color:var(--muted);font-size:11px;">· ${(it.price||0).toFixed(2)}€</span></span>
                 <span onclick="editTicketLine('${tkRef(h)}',${idx})" style="color:#5af;cursor:pointer;margin-right:10px;font-size:13px;" title="Modifier">✏️</span>
                 <span onclick="deleteTicketLine('${tkRef(h)}',${idx})" style="color:var(--danger);cursor:pointer;font-size:13px;" title="Supprimer cette ligne">🗑️</span>
               </div>
