@@ -22338,25 +22338,116 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
     if(categoryMatches.length) return {matches:categoryMatches,ambiguous:false,category:true};
     return resolveItems(products,message,['name','variant']);
   }
-  function detectStructuredCategory(value,categories){
+  // Étape A : la rubrique est repérée sur la phrase ENTIÈRE, avant de retirer
+  // les mots vides (« marque » reste un mot vide pour les filaments).
+  const HUEFORGE_ALIASES=Object.freeze(['hue forge','youforge','you forge','yuforge','u for','u forge','u four','u fourge','u forg','u force','u forces','you forges','yeux forge','yeux forges','yeux fort','oeil fort','forge','forges']);
+  const POLITE_WORDS=new Set('donne liste celui celle svp stp jarvis rubrique categorie'.split(' '));
+  function categoryList(products){ return [...new Set(products.map(product=>normalize(product.category)).filter(Boolean))]; }
+  function categoryPattern(category){
+    if(category==='marque page') return 'marques? ?pages?';
+    if(/^porte (clef|cle)s?$/.test(category)) return 'portes? ?(?:clefs?|cles?)';
+    return category.split(' ').map(word=>word.length>3?word.replace(/s$/,'')+'s?':word).join(' ');
+  }
+  function findCategory(value,categories){
     const q=normalize(value);
-    const aliases=[
-      {category:'hueforge',patterns:['hueforge','hue forge','youforge','you forge','yuforge','u for','u forge','u four','u fourge','u forg','u force','u forges','you forges','you forge','yeux forge','yeux forges','yeux fort','oeil fort','œil fort','forge','forges']}
-    ];
-    for(const category of categories){
-      if(!category) continue;
-      if(q.includes(category)) return {category,matchedText:category};
-      if(category.includes('porte')&&category.includes('clef')){
-        const matched=['porte cles','porte clefs','porte cle','porte-clefs','porte-cles'].find(pattern=>q.includes(pattern));
-        if(matched) return {category,matchedText:matched};
-      }
-      const alias=aliases.find(item=>item.category===category);
-      if(alias){
-        const matched=alias.patterns.slice().sort((a,b)=>b.length-a.length).find(pattern=>q.includes(pattern));
-        if(matched) return {category,matchedText:matched};
-      }
+    let best=null;
+    categories.forEach(category=>{
+      const patterns=[categoryPattern(category)].concat(category==='hueforge'?HUEFORGE_ALIASES:[]);
+      patterns.forEach(pattern=>{
+        const match=new RegExp('(?:^| )('+pattern+')(?= |$)').exec(q);
+        if(match&&(!best||match[1].length>best.matchedText.length)) best={category,matchedText:match[1]};
+      });
+    });
+    if(!best) return null;
+    best.rest=(' '+q+' ').replace(' '+best.matchedText+' ',' ').trim();
+    return best;
+  }
+  // Un nom de produit complet qui contient un mot de rubrique (« PACK 8
+  // FIGURINES », rubrique HALLOWEEN) ne doit pas être filtré par ce mot.
+  function namedInFull(products,value,hit){
+    const q=' '+normalize(value)+' ';
+    return products.some(product=>{
+      if(normalize(product.category)===hit.category) return false;
+      const name=normalize(product.name);
+      return name.includes(' ')&&(' '+name+' ').includes(' '+hit.matchedText+' ')&&q.includes(' '+name+' ');
+    });
+  }
+  // Mots de demande, de politesse et d'intention : ils ne désignent aucun produit.
+  const REQUEST_WORDS=new Set(('cherche recherche trouve montre montrer affiche afficher donne donner dis dire voir savoir connaitre consulte consulter liste lister existe avez avons avoir dispose disponible dispo reste restant restants restante '
+    +'combien quantite quantites piece pieces exemplaire exemplaires article articles produit produits modele modeles reference catalogue stock stocks inventaire prix tarif coute coutent cout vaut valent vends vendre fiche technique info infos information informations detail details '
+    +'faut dois doit besoin manque manquent minimum seuil rupture bas reimprimer reimpression imprimer impression reappro reapprovisionner remonter sous alerte mets met mettre passe passer fixe fixer ajoute ajouter retire retirer enleve enlever corrige corriger ticket '
+    +'autre autres nom appele appelle sorte type genre coup suite client cliente demande dame monsieur madame personne regarder verifie verifier rappelle rappeler faudrait moment franchement sinon tiens voyons dites concernant question propos vite fait').split(' '));
+  function isFiller(word){ return STOP_WORDS.has(word)||CHOICE_FILLERS.has(word)||POLITE_WORDS.has(word)||REQUEST_WORDS.has(word); }
+  // Mots qui désignent le produit demandé :
+  //  - ceux d'un nom complet dit (« KPOP 2 », « O L », « ONE PIECE ») ;
+  //  - ceux qui existent dans un nom du catalogue (« flex », « stitch ») ;
+  //  - un mot inconnu seulement s'il est collé à ceux-là (« Stitch rouge ») ou
+  //    s'il n'y a rien d'autre (« Gojo »). « du coup » loin du nom est ignoré.
+  function knownWord(vocabulary,word){
+    if(word.length<2||/^\d+$/.test(word)) return false;
+    return vocabulary.some(part=>singular(part)===singular(word)||(word.length>=5&&part.length>=5&&similarity(word,part)>=.8));
+  }
+  function saidWords(products,value,rubric){
+    const words=normalize(value).split(' ').filter(Boolean);
+    const skip=words.map(()=>false),inName=words.map(()=>false),vocabulary=[];
+    if(rubric){
+      const part=rubric.split(' ');
+      const at=words.findIndex((word,start)=>part.every((piece,index)=>words[start+index]===piece));
+      if(at>=0) part.forEach((piece,index)=>{skip[at+index]=true;});
     }
-    return null;
+    products.forEach(product=>{
+      const name=normalize(product.name).split(' ').filter(Boolean);
+      vocabulary.push(...name);
+      if(!name.length||name.every(isFiller)) return;
+      for(let start=0;start+name.length<=words.length;start++){
+        if(name.every((part,index)=>words[start+index]===part&&!skip[start+index])) name.forEach((part,index)=>{inName[start+index]=true;});
+      }
+    });
+    const keep=words.map((word,index)=>!skip[index]&&(inName[index]||(!isFiller(word)&&knownWord(vocabulary,word))));
+    const unknown=words.map((word,index)=>!skip[index]&&!keep[index]&&!isFiller(word));
+    if(!keep.some(Boolean)) return words.filter((word,index)=>unknown[index]);
+    for(let changed=true;changed;){
+      changed=false;
+      words.forEach((word,index)=>{ if(unknown[index]&&!keep[index]&&(keep[index-1]||keep[index+1])){keep[index]=true;changed=true;} });
+    }
+    return words.filter((word,index)=>keep[index]);
+  }
+  function singular(word){ return word.length>3?word.replace(/s$/,''):word; }
+  // « SASSUKE »/« Sasuke », « EVOLIE »/« Evoli » : même nom écrit autrement.
+  function spelling(word){ return word.replace(/(.)\1+/g,'$1').replace(/(e|s)+$/,''); }
+  function nearWord(word,part,isName){
+    if(singular(word)===singular(part)) return true;
+    if(word.length>3&&part.length>3&&spelling(word)===spelling(part)) return true;
+    // Un mot qui est déjà un nom du catalogue (« cadre ») ne vaut pas son voisin (« carre »).
+    if(isName||/\d/.test(word)||word.length<4||part.length<4) return false;
+    return part.startsWith(word)||similarity(word,part)>=.8;
+  }
+  // Un produit n'est retenu que si son nom explique TOUS les mots dits : jamais
+  // un produit voisin à la place. Plusieurs noms possibles : Jarvis demande.
+  function matchWords(products,words,strict,catalogue){
+    const exact=[],near=[],joined=words.join('');
+    const all=new Set((catalogue||products).flatMap(product=>normalize(product.name).split(' ')).map(singular));
+    products.forEach(product=>{
+      const have=normalize(product.name+' '+(product.variant||'')).split(' ').filter(Boolean);
+      const compact=normalize(product.name).replace(/ /g,'');
+      if(compact===joined||have.includes(joined)||words.every(word=>have.some(part=>singular(part)===singular(word)))) exact.push(product);
+      else if(!strict&&words.every(word=>have.some(part=>nearWord(word,part,all.has(singular(word)))))) near.push(product);
+    });
+    // Un nom complet dit : seuls les noms qui le contiennent tel quel restent en
+    // concurrence (« DRAGON GLACE » n'hésite pas avec « DRAGON AILÉS GLACE »).
+    const phrase=' '+words.join(' ')+' ';
+    const family=exact.some(product=>' '+normalize(product.name)+' '===phrase)
+      ? exact.filter(product=>(' '+normalize(product.name)+' ').includes(phrase)) : exact;
+    return (family.length?family:near).sort((a,b)=>Number(a.id)-Number(b.id));
+  }
+  function missingProduct(products,category,words){
+    const label=words.join(' ').toUpperCase();
+    const elsewhere=[...new Set(matchWords(products,words,true).map(product=>product.category))].filter(value=>value&&value!==category);
+    return {label,category,elsewhere,answer:'Je n’ai pas '+label+' en '+category+'.'+(elsewhere.length?' Ce nom existe en '+elsewhere.join(', ')+'.':'')};
+  }
+  function containsAll(product,words){
+    const have=normalize(product.name+' '+(product.variant||'')).split(' ');
+    return words.every(word=>have.includes(word)||(word.length>3&&have.includes(word.replace(/s$/,''))));
   }
   // Résolution canonique partagée par les consultations et les propositions
   // d’écriture : le prétraitement retire les termes d’intention/emplacement
@@ -22364,30 +22455,37 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
   function resolveProductMatch(data,message){
     const products=projectProducts(data);
     const prepared=tokens(String(message||'')).join(' ')||String(message||'');
+    const nothing={matches:[],ambiguous:false,category:false,categoryOnly:false};
+    const found=list=>({matches:list,ambiguous:list.length>1,category:false,categoryOnly:false});
     // Quand une catégorie est explicitement mentionnée avec un nom,
     // restreindre d'abord la projection à cette catégorie puis appliquer
     // le même scoring produit. Cela évite que « ZORO en HueForge » soit
     // traité comme une consultation générique de tous les Hueforge.
-    const normalizedPrepared=normalize(prepared);
-    const categories=[...new Set(products.map(product=>normalize(product.category)).filter(Boolean))];
-    const categoryHit=detectStructuredCategory(normalizedPrepared,categories);
-    if(categoryHit){
+    const categoryHit=findCategory(message,categoryList(products));
+    const inFull=!!categoryHit&&namedInFull(products,message,categoryHit);
+    // « numéro 29 » désigne ce produit : seul moyen de viser « PIKACHU » quand
+    // « PETIT PIKACHU » existe aussi dans la rubrique.
+    const byNumber=normalize(message).match(/(?:^| )(?:numero|n) (\d+)(?= |$)/);
+    if(byNumber){
+      const list=products.filter(product=>String(product.id)===byNumber[1]&&(!categoryHit||inFull||normalize(product.category)===categoryHit.category));
+      if(list.length===1) return found(list);
+    }
+    if(categoryHit&&!inFull){
       const category=categoryHit.category;
       const scoped=products.filter(product=>normalize(product.category)===category);
-      const scopedQuery=normalizedPrepared
-        .split(category).join(' ')
-        .split(categoryHit.matchedText).join(' ')
-        .replace(/\s+/g,' ').trim();
-      if(!scopedQuery) return {matches:scoped,ambiguous:false,category:true,categoryOnly:true};
-      const scopedMatch=resolveItems(scoped,scopedQuery,['name','variant']);
-      if(scopedMatch.matches.length) return {...scopedMatch,category:false,categoryOnly:false};
-      // Une catégorie explicite ne doit jamais reprendre la main lorsque
-      // le nom/variant demandé est incompatible ou introuvable. Retourner
-      // un ensemble vide évite de perdre le filtre produit et de réafficher
-      // toute la catégorie comme faux positif.
-      return {matches:[],ambiguous:false,category:false,categoryOnly:false};
+      const words=saidWords(products,message,categoryHit.matchedText);
+      if(!words.length) return {matches:scoped,ambiguous:false,category:true,categoryOnly:true};
+      const list=matchWords(scoped,words,false,products);
+      if(list.length) return found(list);
+      // Rubrique citée et produit absent de cette rubrique : le dire, ne rien choisir.
+      return {...nothing,missing:missingProduct(products,scoped[0].category,words)};
     }
-    return productMatches(products,prepared);
+    const words=saidWords(products,message);
+    if(words.length){
+      const list=matchWords(products,words);
+      if(list.length) return found(list);
+    }
+    return inFull?resolveItems(products,prepared,['name','variant']):productMatches(products,prepared);
   }
   function availableLocations(products){
     const keys=[];
@@ -22423,9 +22521,30 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
     intent.next=/\b(prochain|prochains|prochaine|prochaines|a venir|bientot)\b/.test(q);
     return intent;
   }
-  function ambiguityAnswer(matches,label){
-    const choices=matches.slice(0,6).map(item=>item.name+(item.category?' — '+item.category:'')+(item.id!==undefined?' (n°'+item.id+')':'')).join(', ');
-    return {outcome:'clarification',answer:'J’ai trouvé plusieurs '+label+' possibles : '+choices+'. Lequel veux-tu ?',pending:{kind:'entity',actionId:null,candidates:matches.slice(0,6).map(item=>item.id)}};
+  function priceText(product){ return product.price===null?'prix non renseigné':euro(product.price); }
+  function joinOr(items){ return items.length>1?items.slice(0,-1).join(', ')+' ou '+items[items.length-1]:items.join(''); }
+  function numberedChoices(list){
+    const shown=list.slice(0,6).map(item=>item.name+' '+priceText(item)+' (n°'+item.id+')').join(', ');
+    const more=list.length>6?' et '+(list.length-6)+' autre(s) : précise le nom':'';
+    return 'En '+(list[0].category||'sans rubrique')+' : '+shown+more+'. Dis le numéro, par exemple '+list[Math.min(list.length,6)-1].id+'.';
+  }
+  function ambiguityAnswer(matches,label,products,message){
+    const hit=findCategory(message,categoryList(products));
+    const words=saidWords(products,message,hit&&hit.matchedText);
+    let list=matches;
+    const byName=words.length>0&&matches.every(item=>containsAll(item,words));
+    // Un nom seul (« Pikachu ») : proposer toutes les rubriques qui le portent.
+    if(!hit&&byName) list=products.filter(item=>containsAll(item,words));
+    list=list.slice().sort((a,b)=>Number(a.id)-Number(b.id));
+    const categories=[...new Set(list.map(item=>item.category||'sans rubrique'))];
+    let answer;
+    if(categories.length>1){
+      const subject=words.join(' ');
+      answer=byName
+        ?subject.charAt(0).toUpperCase()+subject.slice(1)+' existe en '+categories.join(', ')+' : laquelle ?'
+        :'J’ai trouvé des '+label+' en '+categories.join(', ')+' : quelle rubrique ?';
+    }else answer=numberedChoices(list);
+    return {outcome:'clarification',answer,pending:{kind:'entity',actionId:null,candidates:list.map(item=>item.id),categories:categories.length>1?categories:null,attempts:0}};
   }
   function fact(type,label,value,unit){ const item={type,label:String(label).slice(0,120),value}; if(unit)item.unit=unit; return item; }
   function result(actionId,answer,options={}){
@@ -22437,33 +22556,37 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
       ? products.filter(product=>pending.candidates.some(id=>String(id)===String(product.id)))
       : [];
     const found=pendingMatches.length?{matches:pendingMatches,ambiguous:pendingMatches.length>1}:resolveProductMatch(data,message);
-    if(!found.matches.length) return result('consult.catalog','Je ne trouve aucun produit correspondant dans le catalogue.');
+    if(!found.matches.length) return result('consult.catalog',found.missing?found.missing.answer:'Je ne trouve aucun produit correspondant dans le catalogue.');
     // Une catégorie seule peut être listée, mais elle ne doit jamais
     // court-circuiter une requête composée catégorie + produit.
+    if(found.categoryOnly===true&&/\b(minimum|seuil|rupture|reimprim\w*|reappro\w*|sous)\b/.test(normalize(message))) return result('consult.catalog','Je ne trouve aucun produit correspondant dans le catalogue.');
     if(found.categoryOnly===true){
       const names=found.matches.slice(0,12).map(item=>item.name).join(', ');
       const more=found.matches.length>12?' et '+(found.matches.length-12)+' autre(s)':'';
       return result('consult.catalog','Dans la catégorie '+found.matches[0].category+', j’ai trouvé : '+names+more+'.',{facts:found.matches.slice(0,12).map(item=>fact('other_non_sensitive',item.name,item.price===null?'prix non renseigné':item.price,'EUR'))});
     }
     if(found.ambiguous){
-      const response=ambiguityAnswer(found.matches,'produits'); response.pending.actionId='consult.catalog';
+      const response=ambiguityAnswer(found.matches,'produits',products,message); response.pending.actionId='consult.catalog';
       return result('consult.catalog',response.answer,{outcome:response.outcome,pending:response.pending});
     }
     const product=found.matches[0];
     const details=[product.category||'catégorie non renseignée',product.price===null?'prix non renseigné':euro(product.price)];
     if(product.variant) details.push('variante '+product.variant);
-    return result('consult.catalog',product.name+' est bien dans le catalogue : '+details.join(' · ')+'.',{facts:[fact('other_non_sensitive',product.name,details.join(' · '))]});
+    const locations=availableLocations([product]);
+    const followUpText=locations.length?' Pour le stock, dis « total », « maison » ou « marché ».':'';
+    return result('consult.catalog',product.name+' est bien dans le catalogue du Manager : '+details.join(' · ')+' (n°'+product.id+').'+followUpText,{facts:[fact('other_non_sensitive',product.name,details.join(' · '))],pending:locations.length?{kind:'stock_location',actionId:'consult.stocks',productId:product.id,locations}:null});
   }
   function stockReader(data,message,pending){
     const products=projectProducts(data);
     const requestedLocation=extractLocation(message,availableLocations(products));
-    let matches;
+    let matches,missing=null;
     if(pending&&pending.productId!==undefined) matches=products.filter(product=>product.id===pending.productId);
     else if(pending&&Array.isArray(pending.candidates)) matches=products.filter(product=>pending.candidates.includes(product.id));
-    else matches=resolveProductMatch(data,message).matches;
-    if(!matches.length) return result('consult.stocks','Je ne trouve pas ce produit dans le catalogue.');
+    else { const resolved=resolveProductMatch(data,message); matches=resolved.matches; missing=resolved.missing||null; }
+    if(!matches.length) return result('consult.stocks',missing?missing.answer:'Je ne trouve pas ce produit dans le catalogue.');
     if(matches.length>1){
-      const response=ambiguityAnswer(matches,'produits'); response.pending.actionId='consult.stocks';
+      const response=ambiguityAnswer(matches,'produits',products,message); response.pending.actionId='consult.stocks';
+      response.pending.location=requestedLocation||(pending&&pending.location)||null;
       return result('consult.stocks',response.answer,{outcome:response.outcome,pending:response.pending});
     }
     const product=matches[0],locations=availableLocations([product]);
@@ -22484,15 +22607,17 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
     const quantity=product.stocks[location];
     return result('consult.stocks','Tu as '+plural(quantity,'pièce')+' de '+product.name+' à '+locationLabel(location)+'.',{facts:[fact('product_stock',product.name+' — '+locationLabel(location),quantity,'pièces')]});
   }
-  function stockNeedsReader(data,message){
-    const products=projectProducts(data),found=resolveProductMatch(data,message);
+  function stockNeedsReader(data,message,pending){
+    const products=projectProducts(data);
+    const chosen=pending&&pending.kind==='entity'&&Array.isArray(pending.candidates)?products.filter(product=>pending.candidates.includes(product.id)):[];
+    const found=chosen.length?{matches:chosen}:resolveProductMatch(data,message);
     const threshold=numberOrNull(data.stockAlertSeuil)!==null?numberOrNull(data.stockAlertSeuil):(numberOrNull(data.stockMinDefaut)!==null?numberOrNull(data.stockMinDefaut):null);
     if(threshold===null) return result('consult.stock_needs','Le seuil minimum n’est pas renseigné dans le Manager.');
-    const genericRequest=/\b(quels? produits?|quoi|qu est ce que|sous (leur|le) minimum|a reimprimer|dois reimprimer)\b/.test(normalize(message));
-    if(!found.matches.length&&!genericRequest) return result('consult.stock_needs','Je ne trouve pas cette référence dans le catalogue.');
+    const genericRequest=!chosen.length&&/\b(quels? produits?|quoi|qu est ce que|sous (leur|le) minimum|a reimprimer|dois reimprimer)\b/.test(normalize(message));
+    if(!found.matches.length&&!genericRequest) return result('consult.stock_needs',found.missing?found.missing.answer:'Je ne trouve pas cette référence dans le catalogue.');
     const candidates=genericRequest?products:(found.matches.length?found.matches:products);
     if(!genericRequest&&found.matches.length>1&&!found.category&&candidates.length<products.length){
-      const response=ambiguityAnswer(found.matches,'produits'); response.pending.actionId='consult.stock_needs';
+      const response=ambiguityAnswer(found.matches,'produits',products,message); response.pending.actionId='consult.stock_needs';
       return result('consult.stock_needs',response.answer,{outcome:response.outcome,pending:response.pending});
     }
     const needs=candidates.map(product=>{
@@ -22550,67 +22675,142 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
     if(!audit||audit.ok!==true||audit.changes.length!==0||audit.protectedFinancialDataUnchanged!==true) throw codedError('READ_AUDIT_FAILED','La consultation n’a pas passé le contrôle d’intégrité.');
     return freeze({...clone(response),audit:{changes:[],protectedFinancialDataUnchanged:true}});
   }
-  function pendingEntityChoice(message,pending){
-    if(!pending||pending.kind!=='entity'||!Array.isArray(pending.candidates)||!pending.candidates.length) return null;
+  const CHOICE_FILLERS=new Set(('a au aux le la les l de du des d en et un une ce cette ces ca c est il elle je j tu me moi mon ma mes stp svp s te plait jarvis ok oui alors euh donc pour sur dans chez qu que quel quelle quoi y ai as avec '
+    +'maison marche arts art complices boutique vero btvero video gamers gamer videogamers total tout tous ensemble global stock stocks combien quantite quantites reste restent prix coute info infos '
+    +'celui celle ceux ci numero n no prends prend prendre choisis choisi choisir veux voudrais donne affiche montre rubrique categorie plutot non voulais dire merci peux peut savoir voir regarde pardon bon m t '
+    +'vous nous toi maintenant aussi dirais dirai hein bien beaucoup voila juste encore toujours deja vraiment exactement enfin ben bah heu allez quand meme ici actuellement aujourd hui comme sil voudrai aimerais aimerai pourrais pourriez pouvez sais savez').split(' '));
+  const EXIT_REPLY=/^(?:non )?(?:annule|annuler|stop|laisse tomber|laisse|abandonne|rien|non|non merci|tant pis|quitte|sortir)(?: ca)?$/;
+  const ORDINALS=Object.freeze({premier:0,premiere:0,deuxieme:1,second:1,seconde:1,troisieme:2,quatrieme:3,cinquieme:4});
+  const NUMBER_WORDS=Object.freeze({zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,vingts:20,trente:30,quarante:40,cinquante:50,soixante:60});
+  function spokenFrenchInteger(words){
+    let current=0,seen=false;
+    for(const word of words){
+      if(word==='et') continue;
+      if(word==='cent'||word==='cents'){ current=(current||1)*100; seen=true; continue; }
+      if(!Object.prototype.hasOwnProperty.call(NUMBER_WORDS,word)) return null;
+      // « quatre-vingt » = 80
+      if((word==='vingt'||word==='vingts')&&current%100===4) current+=76; else current+=NUMBER_WORDS[word];
+      seen=true;
+    }
+    return seen?current:null;
+  }
+  // Numéro dit seul (« 411 », « le 411 », « numéro 411 », « quatre cent onze »).
+  function choiceNumber(q){
+    const explicit=q.match(/\b(?:numero|n) (\d+)\b/);
+    if(explicit) return Number(explicit[1]);
+    const words=q.split(' ').filter(word=>word&&(word==='un'||word==='une'||word==='et'||!CHOICE_FILLERS.has(word)));
+    while(words.length&&(words[0]==='un'||words[0]==='une'||words[0]==='et')&&words.length>1) words.shift();
+    if(words.length===1&&/^\d+$/.test(words[0])) return Number(words[0]);
+    if(words.length===1&&(words[0]==='un'||words[0]==='une'||words[0]==='et')) return null;
+    return words.length?spokenFrenchInteger(words):null;
+  }
+  function pickReply(pending,candidates,location){
+    return freeze({kind:'read',actionId:pending.actionId,message:'',pending:{kind:'entity',actionId:pending.actionId,candidates,location:location||pending.location||null}});
+  }
+  function directReply(pending,answer,next){
+    return freeze({kind:'direct',result:result(pending.actionId,answer,{outcome:next?'clarification':'direct_answer',pending:next})});
+  }
+  // Réponse de Pat à une liste proposée par Jarvis.
+  function entityReply(message,pending){
+    const products=projectProducts(sourceData());
+    const candidates=products.filter(product=>pending.candidates.some(id=>String(id)===String(product.id))).sort((a,b)=>Number(a.id)-Number(b.id));
+    if(!candidates.length) return null;
     const q=normalize(message);
-    const data=sourceData();
-    const products=projectProducts(data).filter(product=>pending.candidates.some(id=>String(id)===String(product.id)));
-    if(!products.length) return null;
-    const frenchUnits={zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16};
-    const frenchTens={vingt:20,trente:30,quarante:40,cinquante:50,soixante:60};
-    function spokenFrenchInteger(value){
-      const tokens=normalize(value).replace(/-/g,' ').split(/\s+/).filter(Boolean);
-      if(!tokens.length)return null;
-      if(tokens.length===1&&/^\d+$/.test(tokens[0]))return Number(tokens[0]);
-      let total=0, current=0, seen=false;
-      for(let i=0;i<tokens.length;i++){
-        const token=tokens[i];
-        if(token==='et')continue;
-        if(Object.prototype.hasOwnProperty.call(frenchTens,token)){current=frenchTens[token];seen=true;continue;}
-        if(Object.prototype.hasOwnProperty.call(frenchUnits,token)){
-          const unit=frenchUnits[token];
-          if(current===60&&unit>=1&&unit<=16)current+=unit;
-          else if(current===20||current===30||current===40||current===50)current+=unit;
-          else if(current===0)current=unit;
-          else current+=unit;
-          seen=true;continue;
-        }
-        if(token==='cent'){current=(current||1)*100;seen=true;continue;}
-        return null;
-      }
-      return seen?total+current:null;
+    if(EXIT_REPLY.test(q)) return directReply(pending,'D’accord, j’abandonne ce choix. Dis-moi ce que tu cherches.',null);
+    const location=extractLocation(q,availableLocations(candidates));
+    const select=list=>{
+      if(list.length===1) return pickReply(pending,[list[0].id],location);
+      return directReply(pending,numberedChoices(list),{...clone(pending),candidates:list.map(item=>item.id),categories:null,attempts:0,location:location||pending.location||null});
+    };
+    const miss=reason=>{
+      const attempts=(pending.attempts||0)+1;
+      if(attempts>=2) return directReply(pending,reason+' J’abandonne ce choix pour ne pas tourner en rond. Redis la rubrique et le nom, par exemple « marque page Pikachu ».',null);
+      const categories=[...new Set(candidates.map(item=>item.category||'sans rubrique'))];
+      const example=candidates[candidates.length-1].id;
+      const help=categories.length>1?'Dis la rubrique ('+joinOr(categories)+') ou le numéro, par exemple '+example+'.':'Dis le numéro, par exemple '+example+'.';
+      return directReply(pending,reason+' '+help+' Ou dis « annule ».',{...clone(pending),attempts});
+    };
+    const hit=findCategory(q,categoryList(products));
+    const pool=hit?candidates.filter(item=>normalize(item.category)===hit.category):candidates;
+    const words=(hit?hit.rest:q).split(' ').filter(word=>word&&!CHOICE_FILLERS.has(word));
+    const number=choiceNumber(hit?hit.rest:q);
+    if(number!==null){
+      const found=pool.find(item=>String(item.id)===String(number));
+      return found?select([found]):miss('Le numéro '+number+' n’est pas dans cette liste.');
     }
-    const numberMatch=q.match(/\b(?:le\s+)?(?:numero|n)\s*(?:°|º)?\s*(\d+)\b/);
-    const spokenNumberMatch=q.match(/\b(?:le\s+)?(?:numero|n)\s*(?:°|º)?\s+([a-z]+(?:\s+(?:et\s+)?[a-z]+){0,3})\b/);
-    const bareSpokenNumberMatch=q.match(/\b(?:prends|prend|choisis|choisi)\s+(?:le\s+)?([a-z]+(?:\s+(?:et\s+)?[a-z]+){0,3})\b/);
-    const spokenNumber=spokenNumberMatch?spokenFrenchInteger(spokenNumberMatch[1]):(bareSpokenNumberMatch?spokenFrenchInteger(bareSpokenNumberMatch[1]):null);
-    const ordinalWords={premier:0,premiere:0,'première':0,deuxieme:1,'deuxième':1,second:1,seconde:1,troisieme:2,'troisième':2,quatrieme:3,'quatrième':3,cinquieme:4,'cinquième':4};
-    let index=-1;
-    if(numberMatch||spokenNumber!==null){
-      const number=numberMatch?Number(numberMatch[1]):spokenNumber;
-      const byId=products.findIndex(product=>String(product.id)===String(number));
-      index=byId>=0?byId:number-1;
-    }else{
-      const word=Object.keys(ordinalWords).find(value=>q.includes(value));
-      if(word!==undefined) index=ordinalWords[word];
+    if(!words.length){
+      if(hit) return pool.length?select(pool):miss('Il n’y en a pas dans cette rubrique.');
+      if(candidates.length===1) return select(candidates);
+      return miss(/\b(celui|celle)\b/.test(q)?'Avec « celui-là », je ne sais pas lequel.':'Je n’ai pas compris.');
     }
-    if(index>=0&&index<products.length) return products[index];
-    if(/\b(hueforge|hue forge)\b/.test(q)){
-      const matches=products.filter(product=>normalize(product.category).includes('hueforge'));
-      if(matches.length===1) return matches[0];
+    if(words.length===1&&Object.prototype.hasOwnProperty.call(ORDINALS,words[0])){
+      const rank=ORDINALS[words[0]];
+      if(!hit&&pending.categories){
+        const wanted=pending.categories[rank];
+        if(wanted) return select(candidates.filter(item=>(item.category||'sans rubrique')===wanted));
+      }else if(pool[rank]) return select([pool[rank]]);
+      return miss('Il n’y a pas autant de choix.');
     }
+    const named=pool.filter(item=>containsAll(item,words));
+    const exact=named.filter(item=>normalize(item.name)===words.join(' '));
+    if(exact.length===1) return select(exact);
+    if(named.length&&(hit||named.length<candidates.length)) return select(named);
+    // Ce n'est pas un choix : est-ce une nouvelle demande ?
+    const fresh=route(message,null);
+    if(fresh.kind==='read'){
+      const found=resolveProductMatch(sourceData(),message).matches;
+      const outside=found.some(item=>!pending.candidates.some(id=>String(id)===String(item.id)));
+      if(outside||(hit&&!found.length)||!['consult.catalog','consult.stocks','consult.stock_needs'].includes(fresh.actionId)) return fresh;
+    }
+    return miss('Je n’ai pas compris.');
+  }
+  // Suite courte après « quel stock ? » : « total », « et à la maison ? ».
+  function locationReply(message,pending){
+    const q=normalize(message);
+    if(q.split(' ').some(word=>word&&!CHOICE_FILLERS.has(word)&&word!==String(pending.productId))) return null;
+    const location=extractLocation(q,pending.locations||[]);
+    if(location) return freeze({kind:'read',actionId:'consult.stocks',message:q,pending:{...clone(pending),location}});
+    if(/\b(stock|stocks|combien|reste|restent|celui|celle)\b/.test(q)||q.split(' ').includes(String(pending.productId)))
+      return freeze({kind:'read',actionId:'consult.stocks',message:q,pending:clone(pending)});
     return null;
+  }
+  // Utilisé par le courtier 5B : une réponse courte à la question en cours
+  // passe avant les mots-clés « stock » et « marché ».
+  function followUp(message,pending){
+    if(!pending||!normalize(message)) return null;
+    if(pending.kind==='stock_location') return locationReply(message,pending);
+    if(pending.kind!=='entity'||!pending.actionId) return null;
+    const products=projectProducts(sourceData()),q=normalize(message),hit=findCategory(q,categoryList(products));
+    const names=new Set(products.filter(product=>pending.candidates.some(id=>String(id)===String(product.id))).flatMap(product=>normalize(product.name).split(' ')));
+    const bare=EXIT_REPLY.test(q)||(hit?hit.rest:q).split(' ').every(word=>!word||CHOICE_FILLERS.has(word)||names.has(word)||/^\d+$/.test(word)
+      ||Object.prototype.hasOwnProperty.call(NUMBER_WORDS,word)||Object.prototype.hasOwnProperty.call(ORDINALS,word)||word==='cent'||word==='cents');
+    return bare?entityReply(message,pending):null;
+  }
+  // Un nom de produit dit seul (« Pikachu », « marquepage Pikachu ») est
+  // cherché dans le catalogue au lieu de partir vers la passerelle en ligne.
+  function namesProduct(message){
+    let products;
+    try{ products=projectProducts(sourceData()); }catch(_){ return false; }
+    const hit=findCategory(message,categoryList(products));
+    const words=saidWords(products,message,hit&&hit.matchedText);
+    // Rubrique d'objets (marque page, porte-clés…) : la demande reste dans le Manager.
+    const physical=!!hit&&/^(marque page|hueforge|figurines?|lampes?|porte (clefs?|cles?))$/.test(hit.category);
+    if(!words.length) return physical;
+    if(physical) return true;
+    if(hit) return matchWords(products.filter(product=>normalize(product.category)===hit.category),words,true).length>0;
+    // Sans rubrique, il faut un nom COMPLET (« Pikachu »), pas un bout de nom.
+    return products.some(product=>normalize(product.name).replace(/ /g,'')===words.join(''));
   }
   function route(message,pending){
     const q=normalize(message),structured=extractStructuredIntent(message);
     if(pending&&pending.kind==='stock_location'){
-      const location=extractLocation(q,pending.locations||[]);
-      if(location) return freeze({kind:'read',actionId:'consult.stocks',message:q,pending:{...clone(pending),location}});
+      const reply=locationReply(message,pending);
+      if(reply) return reply;
       if(/^(non|plutot|je voulais dire)\b/.test(q)) return freeze({kind:'read',actionId:'consult.stocks',message:q,pending:clone(pending)});
     }
     if(pending&&pending.kind==='entity'&&pending.actionId&&q){
-      const choice=pendingEntityChoice(q,pending);
-      return freeze({kind:'read',actionId:pending.actionId,message:q,pending:choice?{...clone(pending),candidates:[choice.id]}:clone(pending)});
+      const reply=entityReply(message,pending);
+      if(reply) return reply;
     }
     if(/\b(prix|coute|categorie|catalogue)\b/.test(q)&&/\b(stock|quantite|reste)\b/.test(q)) return freeze({kind:'clarification',answer:'Tu veux d’abord les informations du catalogue ou la quantité en stock ?'});
     const scores={
@@ -22622,18 +22822,19 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
     const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
     if(ranked[0][1]>=4&&ranked[0][1]-ranked[1][1]>=1) return freeze({kind:'read',actionId:ranked[0][0],message:String(message),pending:null});
     if(ranked[0][1]>=3&&ranked[0][1]===ranked[1][1]) return freeze({kind:'clarification',answer:'Parles-tu du catalogue, du stock, des besoins de réapprovisionnement ou des filaments ?'});
+    if(namesProduct(message)) return freeze({kind:'read',actionId:'consult.catalog',message:String(message),pending:null});
     return freeze({kind:'gateway'});
   }
   function getState(){ return {stage:'5A',version:VERSION,writesEnabled:false,persistentConversation:false,genericReadPath:false,maxFacts:MAX_FACTS,allowedActions:[...ALLOWED_ACTIONS]}; }
   function resolveProduct(data,message){
     const found=resolveProductMatch(data,message);
-    return freeze({matches:clone(found.matches||[]),ambiguous:found.ambiguous===true});
+    return freeze({matches:clone(found.matches||[]),ambiguous:found.ambiguous===true,missing:found.missing?clone(found.missing):null});
   }
   function resolveProductFromData(data,message){
     const found=resolveProductMatch(data,message);
     return freeze({matches:clone(found.matches||[]),ambiguous:found.ambiguous===true});
   }
-  const API=freeze({version:VERSION,getState,getAllowedActions:()=>[...ALLOWED_ACTIONS],route,consult,normalize,similarity,resolveProduct,resolveProductFromData,extractStructuredIntent});
+  const API=freeze({version:VERSION,getState,getAllowedActions:()=>[...ALLOWED_ACTIONS],route,consult,followUp,normalize,similarity,resolveProduct,resolveProductFromData,extractStructuredIntent});
   Object.defineProperty(root,'JarvisReadBroker',{value:API,enumerable:false,configurable:false,writable:false});
 })(typeof window!=='undefined'?window:globalThis);
 </script>
@@ -22883,7 +23084,7 @@ L'interface intégrée ne reçoit jamais l'adaptateur Firebase capable d'écrire
     const field=exclude?'excluded':reset?'reset':detectField(q);
     const target=base.resolveTarget(data,targetText);
     if(target.kind==='missing'||target.kind==='not_found')return {kind:'clarification',answer:'Je ne peux pas identifier la catégorie ou la référence sans ambiguïté. Aucune modification n’a été faite.',pending:null};
-    if(target.kind==='category_ambiguous'||target.kind==='product_ambiguous')return {kind:'clarification',answer:'La cible est ambiguë. Précise la catégorie ou la référence exacte. Aucune modification n’a été faite.',pending:{kind:'rule_target',targetText,field,value,operation:reset?'reset':exclude?'exclude':'set',candidates:(target.candidates||target.products||[]).map(item=>({id:item.id,name:item.name,category:item.categorie||item.category||''}))}};
+    if(target.kind==='category_ambiguous'||target.kind==='product_ambiguous')return {kind:'clarification',answer:ambiguousTargetAnswer(target),pending:{kind:'rule_target',targetText,field,value,operation:reset?'reset':exclude?'exclude':'set',candidates:(target.candidates||target.products||[]).map(item=>({id:item.id,name:item.name,category:item.categorie||item.category||''}))}};
     if(target.kind==='product'&&reset)return {kind:'intent',operation:'reset',target:target.product};
     if(target.kind==='category'&&reset)return {kind:'refusal',answer:'Le retour à la règle par défaut ne concerne que les exceptions produit. Aucune modification n’a été faite.',pending:null};
     if(exclude&&target.kind!=='product')return {kind:'clarification',answer:'L’exclusion doit viser une référence produit précise. Aucune modification n’a été faite.',pending:null};
@@ -22892,13 +23093,18 @@ L'interface intégrée ne reçoit jamais l'adaptateur Firebase capable d'écrire
     if(target.kind==='product')return {kind:'intent',operation:'set_field',field,target:target.product,value};
     return {kind:'intent',operation:'set_field',field,target:{category:target.category},value};
   }
+  function ambiguousTargetAnswer(target){
+    const list=target&&target.products;
+    if(list&&list.length&&list.length<=6) return 'La cible est ambiguë : '+list.map(item=>item.name+' ('+(item.categorie||item.category||'')+', n°'+item.id+')').join(', ')+'. Réponds le numéro, ou « annule ». Aucune modification n’a été faite.';
+    return 'La cible est ambiguë. Précise la catégorie ou la référence exacte, ou dis « annule ». Aucune modification n’a été faite.';
+  }
   function completeIntent(pending,reply,data){
     if(!pending)return null;
     if(pending.kind==='rule_value'){
       const value=integer(reply);if(value===null||value<0||value>MAX_VALUE)return {kind:'clarification',answer:'Précise une valeur entière positive. Aucune modification n’a été faite.',pending};
       if(!pending.field)return {kind:'clarification',answer:'Quel paramètre veux-tu modifier : l’objectif de stock, le seuil d’alerte ou la quantité à réimprimer ?',pending:{kind:'rule_field',targetText:pending.targetText,value,operation:pending.operation||'set'}};
       const resolved=base.resolveTarget(data,pending.targetText);
-      if(resolved.kind==='category_ambiguous'||resolved.kind==='product_ambiguous')return {kind:'clarification',answer:'La cible est ambiguë. Précise la catégorie ou la référence exacte. Aucune modification n’a été faite.',pending:{kind:'rule_target',targetText:pending.targetText,field:pending.field,value,operation:pending.operation||'set',candidates:(resolved.candidates||resolved.products||[]).map(item=>({id:item.id,name:item.name,category:item.categorie||item.category||''}))}};
+      if(resolved.kind==='category_ambiguous'||resolved.kind==='product_ambiguous')return {kind:'clarification',answer:ambiguousTargetAnswer(resolved),pending:{kind:'rule_target',targetText:pending.targetText,field:pending.field,value,operation:pending.operation||'set',candidates:(resolved.candidates||resolved.products||[]).map(item=>({id:item.id,name:item.name,category:item.categorie||item.category||''}))}};
       if(resolved.kind==='product')return {kind:'intent',operation:'set_field',field:pending.field,target:resolved.product,value};
       if(resolved.kind==='category')return {kind:'intent',operation:'set_field',field:pending.field,target:{category:resolved.category},value};
       return {kind:'clarification',answer:'Je ne peux pas identifier la catégorie ou la référence sans ambiguïté. Aucune modification n’a été faite.',pending};
@@ -22908,8 +23114,11 @@ L'interface intégrée ne reçoit jamais l'adaptateur Firebase capable d'écrire
     if(!field)return {kind:'clarification',answer:'Précise objectif de stock, seuil d’alerte ou quantité à réimprimer. Aucune modification n’a été faite.',pending};
     let target=null;
     if(pending.candidates&&pending.candidates.length){
-      const q=norm(reply),ordinal=q.match(/\b(premier|premiere|1|deuxieme|second|seconde|2|troisieme|3|quatrieme|4|cinquieme|5|sixieme|6)\b/),map={premier:0,premiere:0,'1':0,deuxieme:1,second:1,seconde:1,'2':1,troisieme:2,'3':2,quatrieme:3,'4':3,cinquieme:4,'5':4,sixieme:5,'6':5};
-      const picked=ordinal&&pending.candidates[map[ordinal[1]]];
+      const q=norm(reply),said=q.replace(/\b(?:le|la|numero|n|jarvis|stp|svp|merci|s il te plait|s il vous plait)\b/g,' ').replace(/\s+/g,' ').trim();
+      const number=(q.match(/\b(?:numero|n) (\d+)\b/)||[])[1];
+      const direct=pending.candidates.find(item=>String(item.id)===said||String(item.id)===number||norm(item.name)===said);
+      const ordinal=said.match(/^(premier|premiere|1|deuxieme|second|seconde|2|troisieme|3|quatrieme|4|cinquieme|5|sixieme|6)$/),map={premier:0,premiere:0,'1':0,deuxieme:1,second:1,seconde:1,'2':1,troisieme:2,'3':2,quatrieme:3,'4':3,cinquieme:4,'5':4,sixieme:5,'6':5};
+      const picked=direct||(ordinal&&pending.candidates[map[ordinal[1]]]);
       if(picked){const product=(data.products||[]).find(item=>String(item.id)===String(picked.id));if(product)target={id:product.id,name:product.name,category:product.categorie||product.category};}
     }else{
       const q=norm(reply);if(pending.kind==='rule_field'&&detectField(q))target=base.resolveTarget(data,pending.targetText);
@@ -23943,6 +24152,8 @@ Aucun total de caisse journalier, aucune commande physique et aucune écriture.
     if(pending&&pending.kind==='replenishment_rule_target')return freeze({kind:'read',actionId:'consult.replenishment_rules',message:String(message),pending:clone(pending)});
     if(replenishment&&replenishment.isRuleRequest(message))return freeze({kind:'read',actionId:'consult.replenishment_rules',message:String(message),pending:null});
     if(pending&&pending.kind==='cash_target')return freeze({kind:'read',actionId:'consult.cash',message:String(message),pending:clone(pending)});
+    const followUp=base.followUp(message,pending);
+    if(followUp) return followUp;
     const marketContextActive=!(pending&&(pending.kind==='market_choice'||pending.kind==='market_list')&&/\b(stock|stocks|inventaire|produit|produits|catalogue|hueforge|ca|urssaf|cotisation|caisse|ticket|impression|imprimante)\b/.test(q));
     if(pending&&pending.kind==='market_choice'&&marketContextActive)return freeze({kind:'read',actionId:'consult.markets',message:String(message),pending:clone(pending)});
     if(pending&&pending.kind==='market_list'&&marketContextActive)return freeze({kind:'read',actionId:'consult.markets',message:String(message),pending:clone(pending)});
@@ -24536,7 +24747,12 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
     if(!resolver||typeof resolver.resolveProduct!=='function') throw codedError('PRODUCT_RESOLVER_UNAVAILABLE','Le résolveur produit sécurisé est indisponible.');
     let resolved;
     try{
-      resolved=resolver.resolveProduct(currentData,message);
+      // La quantité (« ajoute 2 », « à 3 ») est retirée avant de chercher le nom :
+      // le « 2 » de « KPOP 2 » reste, le « 3 » de la cible ne gêne pas.
+      const subject=mode==='set'
+        ? q.replace(/\b(?:a|à)\s*\d+\s*(?:au?\s+stock[\s\S]*)?$/,' ')
+        : q.replace(/^(?:ajoute|ajouter|retire|retirer|enleve|enlever)\s+\d+\b/,' ');
+      resolved=resolver.resolveProduct(currentData,subject);
     }catch(error){
       // Une ambiguïté métier ne doit jamais tomber dans le catch générique UI.
       // On ne convertit que les erreurs de résolution connues; les erreurs
@@ -24546,6 +24762,8 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
       throw error;
     }
     const matches=resolved.matches||[];
+    if(!matches.length&&resolved.missing) return {kind:'direct',result:{outcome:'refusal',answer:resolved.missing.answer+' Aucune proposition n’a été créée.',proposal:null,topic:'stock',missingInformation:[],readAction:null}};
+    if(matches.length>1&&matches.length<=6) return {kind:'clarification',answer:'Plusieurs produits possibles : '+matches.map(item=>item.name+' ('+item.category+', n°'+item.id+')').join(', ')+'. Redis ta phrase avec le numéro, par exemple « numéro '+matches[0].id+' » à la place du nom.'};
     if(matches.length!==1) return {kind:'clarification',answer:'Quel produit précis veux-tu modifier ?'};
     const product=products.find(candidate=>candidate&&candidate.id===matches[0].id)||matches[0];
     const name=product.name||product.nom||product.label||product.title;
@@ -24793,7 +25011,7 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
       render();
       return {outcome:'direct_answer',answer,proposal:null,topic:null,missingInformation:[],readAction:null};
     }
-    if(/^(?:non|annule|annuler|annule ça|annule ca|non merci)$/i.test(message) && !session.pendingProposal && !session.pendingRuleProposal){
+    if(/^(?:non|annule|annuler|annule ça|annule ca|non merci)$/i.test(message) && !session.pendingProposal && !session.pendingRuleProposal && !session.pendingRuleIntent && !(session.pendingConsultation&&session.pendingConsultation.kind==='entity')){
       const answer='Il n’y a aucune proposition en attente à annuler.';
       appendMessage('user',message,'direct_answer',null);
       appendMessage('assistant',answer,'direct_answer',null);
@@ -24836,6 +25054,8 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
           try{const cancelled=ruleRuntime.cancel(rulePendingProposal,{explicit:true});ruleRoute=ruleDirect('Proposition de règle annulée. Aucune écriture n’a été effectuée.');rulePendingProposal=null;rulePendingIntent=null;}
           catch(error){ruleRoute=ruleDirect(errorMessage(error),'refusal');}
         }else ruleRoute=ruleDirect('Une proposition de règle attend encore une décision explicite : réponds « confirme » ou « annule ». Aucune écriture n’a été effectuée.');
+      }else if(rulePendingIntent&&cancelRule){
+        rulePendingIntent=null;ruleRoute=ruleDirect('D’accord, j’abandonne ce réglage. Aucune écriture n’a été effectuée.');
       }else if(rulePendingIntent&&ruleAPI){
         if(ruleRuntime)ruleRoute=ruleOutputRoute(await ruleRuntime.complete(rulePendingIntent,message,currentData));
         else ruleRoute=ruleDirect('Le runtime de réglage est désactivé. Aucune règle ni donnée n’a été modifiée.','refusal');
