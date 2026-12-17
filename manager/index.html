@@ -3509,7 +3509,19 @@ function renderVentes2026(el, actions) {
   };
   const toVirement = tot => ({esp:0, cb:0, vrt:tot, autre:0}); // Vinted/en ligne et boutiques : toujours par virement
   const rows = [];
-  (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(annee)).forEach(v => {
+  // Tickets de la Caisse Marché (comme le tableau de bord) : une ligne par ticket, payée en espèces / CB / virement
+  const caisse2026 = (db.caisseHistory||[]).filter(h => (h.date||'').startsWith(annee));
+  const datesCaisse = new Set(caisse2026.map(h => h.date));
+  const nomMarche = d => { const m = (db.marches||[]).find(x => x.date===d); return m ? (m.ville||'') : ''; };
+  const jours = {};
+  caisse2026.forEach(h => {
+    const tot = num(h.total); const pm = repart(h, tot);
+    const j = jours[h.date] || (jours[h.date] = {date:h.date, type:'Marché', lieu:'', desig:'', pm:{esp:0,cb:0,vrt:0,autre:0}, tot:0, n:0});
+    j.pm.esp+=pm.esp; j.pm.cb+=pm.cb; j.pm.vrt+=pm.vrt; j.pm.autre+=pm.autre; j.tot+=tot; j.n++;
+    if(!j.lieu && h._marche) j.lieu = h._marche;
+  });
+  Object.values(jours).forEach(j => { j.lieu = j.lieu || nomMarche(j.date) || 'Caisse marché'; j.desig = 'Caisse marché · ' + j.n + ' ticket' + (j.n>1?'s':''); rows.push(j); });
+  (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(annee) && !datesCaisse.has(v.date)).forEach(v => {
     const lieu = v.marche || v.lieu || '';
     const tot = vt(v); const enLigne = String(lieu).toUpperCase()==='VINTED';
     rows.push({date:v.date, type: enLigne ? 'En ligne' : typeDe(v.client), lieu, desig:v.designation||'', pm: enLigne ? toVirement(tot) : repart(v, tot), tot});
