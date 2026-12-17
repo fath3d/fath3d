@@ -1505,7 +1505,7 @@ const pageTitles = {
   planningJour: 'Planning Jour',
   inventaire: 'Inventaire',
   inventaireVocal: 'Inventaire Vocal',
-  recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
+  ventes2026: 'Ventes 2026', recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
 };
 
 // Nav items config (draggable order stored in localStorage)
@@ -1528,6 +1528,7 @@ const DEFAULT_NAV = [
   {page:'ventesMarche', icon:'🏪', label:'Ventes Marché',       section:'Finances'},
   {page:'sales',        icon:'🏬', label:'Ventes Boutiques',    section:'Finances'},
   {page:'ventesLigne',  icon:'🛍️', label:'Ventes en Ligne',    section:'Finances'},
+  {page:'ventes2026',   icon:'🧾', label:'Ventes 2026',         section:'Finances'},
   {page:'depenses',     icon:'💸', label:'Dépenses',            section:'Finances'},
   {page:'marches',      icon:'🏪', label:'Marchés',             section:'Planning'},
   {page:'planningJour', icon:'📅', label:'Planning Jour',       section:'Planning'},
@@ -1794,6 +1795,7 @@ function renderBase(page) {
     case 'inventaire': renderInventaire(content, actions); break;
     case 'inventaireVocal': renderInventaireVocal(content, actions); break;
     case 'inventaireMarche': renderInventaireMarche(content, actions); break;
+    case 'ventes2026': renderVentes2026(content, actions); break;
     case 'recettes2025': renderRecettesAnnee(content, actions, '2025'); break;
     case 'marches2025': renderMarchesAnnee(content, actions, '2025'); break;
     case 'urssaf2025': renderUrssafAnnee(content, actions, '2025'); break;
@@ -3473,6 +3475,129 @@ function renderMarchesAnnee(el, actions, annee) {
       </div>
     </div>
   `;
+}
+
+/* ===== Ventes 2026 : détail de toutes les ventes de l'année par type (lecture seule, aucune donnée modifiée) =====
+   Mêmes règles que le CA par canal : Marché/Particulier/Pro-Asso = ventesMarche ; Boutique = db.sales + Livre recettes (Boutique) ; En ligne = ventesLigne + Livre recettes (Vinted/ligne) */
+function renderVentes2026(el, actions) {
+  const annee = '2026';
+  actions.innerHTML = '';
+  const num = x => Number(x)||0;
+  const vt = v => { const s = num(v.totalEsp)+num(v.totalCb)+num(v.totalVrt)+num(v.totalChq)+num(v.totalOther); return s>0 ? s : num(v.total); };
+  const TYPES = {
+    'Marché':     {txt:'🏪 MARCHÉ',      bg:'rgba(68,204,136,.15)', col:'var(--success)'},
+    'Particulier':{txt:'👤 PARTICULIER', bg:'rgba(255,229,0,.15)',  col:'var(--accent2)'},
+    'Boutique':   {txt:'🏬 BOUTIQUE',    bg:'rgba(155,89,182,.15)', col:'#9b59b6'},
+    'Pro/Asso':   {txt:'🏢 PRO/ASSO',    bg:'rgba(52,152,219,.15)', col:'#3498db'},
+    'En ligne':   {txt:'🛍️ EN LIGNE',   bg:'rgba(230,48,48,.15)',  col:'#e63030'}
+  };
+  const typeDe = cat => {
+    const c = String(cat||'Marché').toLowerCase();
+    if(c.includes('boutique')) return 'Boutique';
+    if(c.includes('pro')||c.includes('asso')) return 'Pro/Asso';
+    if(c.includes('particulier')) return 'Particulier';
+    if(c.includes('vinted')||c.includes('ligne')||c.includes('etsy')) return 'En ligne';
+    return 'Marché';
+  };
+  // Répartition par mode de paiement : Espèces / CB / Virement (+ « autre » : chèque, etc., affiché seulement s'il y en a)
+  const repart = (v, tot) => {
+    const o = {esp:num(v.totalEsp), cb:num(v.totalCb), vrt:num(v.totalVrt), autre:num(v.totalChq)+num(v.totalOther)};
+    if(o.esp+o.cb+o.vrt+o.autre > 0) return o;
+    const p = String(v.payment||v.paiement||'').toUpperCase();
+    if(p.startsWith('ESP')) o.esp = tot; else if(p==='CB'||p.startsWith('CARTE')) o.cb = tot; else if(p.startsWith('VIR')||p==='VRT') o.vrt = tot; else o.autre = tot;
+    return o;
+  };
+  const toVirement = tot => ({esp:0, cb:0, vrt:tot, autre:0}); // Vinted/en ligne et boutiques : toujours par virement
+  const rows = [];
+  (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(annee)).forEach(v => {
+    const lieu = v.marche || v.lieu || '';
+    const tot = vt(v); const enLigne = String(lieu).toUpperCase()==='VINTED';
+    rows.push({date:v.date, type: enLigne ? 'En ligne' : typeDe(v.client), lieu, desig:v.designation||'', pm: enLigne ? toVirement(tot) : repart(v, tot), tot});
+  });
+  (db.sales||[]).filter(s => (s.date||'').startsWith(annee)).forEach(s => {
+    const tot = num(s.total);
+    rows.push({date:s.date, type:'Boutique', lieu:s.client||s.depot||'', desig:s.productName||'', pm:toVirement(tot), tot});
+  });
+  (db.ventesLigne||[]).filter(v => (v.date||'').startsWith(annee)).forEach(v => {
+    const tot = num(v.total);
+    rows.push({date:v.date, type:'En ligne', lieu:v.plateforme||v.client||'', desig:v.designation||v.productName||'', pm:toVirement(tot), tot});
+  });
+  (db.recettesManuelles||[]).filter(r => (r.date||'').startsWith(annee)).forEach(r => {
+    const s = (r.source||'').toLowerCase();
+    if(s.includes('boutique') || s.includes('vinted') || s.includes('ligne')) {
+      const tot = num(r.total);
+      rows.push({date:r.date, type:typeDe(r.source), lieu:r.source||'', desig:r.designation||r.libelle||r.client||'', pm:toVirement(tot), tot});
+    }
+  });
+  rows.sort((a,b)=>a.date.localeCompare(b.date));
+  const total = rows.reduce((s,r)=>s+r.tot,0);
+  const pay = {esp:0, cb:0, vrt:0, autre:0};
+  rows.forEach(r => { pay.esp+=r.pm.esp; pay.cb+=r.pm.cb; pay.vrt+=r.pm.vrt; pay.autre+=r.pm.autre; });
+  const payKpi = (lab, val, col) => `<div class="stat" style="border-left:3px solid ${col};">
+      <div class="stat-label" style="color:${col};">${lab}</div>
+      <div class="stat-value" style="color:${col};">${val.toFixed(2)}€</div>
+      <div class="stat-sub">${total>0?Math.round(val/total*100):0}%</div></div>`;
+  const payCell = pm => { const parts = [];
+    if(pm.esp>0)   parts.push(`<span style="white-space:nowrap;color:#64dc64;font-weight:700;">💵 ${pm.esp.toFixed(2)}€</span>`);
+    if(pm.cb>0)    parts.push(`<span style="white-space:nowrap;color:#6496ff;font-weight:700;">💳 ${pm.cb.toFixed(2)}€</span>`);
+    if(pm.vrt>0)   parts.push(`<span style="white-space:nowrap;color:#c864ff;font-weight:700;">🏦 ${pm.vrt.toFixed(2)}€</span>`);
+    if(pm.autre>0) parts.push(`<span style="white-space:nowrap;color:#ffe500;font-weight:700;">📝 ${pm.autre.toFixed(2)}€</span>`);
+    return `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">${parts.join('')}</div>`; };
+  const parType = {};
+  Object.keys(TYPES).forEach(k => parType[k] = {n:0, tot:0});
+  rows.forEach(r => { parType[r.type].n++; parType[r.type].tot += r.tot; });
+  const monthly = Array(12).fill(0);
+  rows.forEach(r => { const m = parseInt(r.date.slice(5,7),10)-1; if(m>=0&&m<12) monthly[m]+=r.tot; });
+  const moisCourt = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+  const maxMonth = Math.max(...monthly, 1);
+  const kpi = k => { const t=TYPES[k], d=parType[k]; return `<div class="stat" style="border-left:3px solid ${t.col};">
+      <div class="stat-label">${t.txt}</div>
+      <div class="stat-value" style="color:${t.col};">${fmtEur(d.tot,2)}</div>
+      <div class="stat-sub">${d.n} ventes · ${total>0?Math.round(d.tot/total*100):0}%</div></div>`; };
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#0a1525,#12121a);border-color:var(--accent);">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <div style="font-size:40px;">🧾</div>
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:12px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:1px;">ANNÉE EN COURS</div>
+          <div style="font-size:22px;font-weight:900;color:var(--text);">Ventes ${annee}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Toutes les ventes de l'année, par type — se remplit tout seul à partir de Ventes Marché, Boutiques, En ligne et du Livre de recettes</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px;color:var(--muted);">CA ${annee}</div>
+          <div style="font-size:28px;font-weight:900;color:var(--accent);">${fmtEur(total,2)}</div>
+          <div style="font-size:11px;color:var(--muted);">${rows.length} ventes</div>
+        </div>
+      </div>
+    </div>
+    <div class="grid-4" style="margin-bottom:16px;">${payKpi('💵 Espèces',pay.esp,'#64dc64')}${payKpi('💳 Carte',pay.cb,'#6496ff')}${payKpi('🏦 Virement',pay.vrt,'#c864ff')}${pay.autre>0?payKpi('📝 Autre (chèque…)',pay.autre,'#ffe500'):''}</div>
+    <div class="grid-4" style="margin-bottom:16px;">${kpi('Marché')}${kpi('Particulier')}${kpi('Boutique')}${kpi('Pro/Asso')}</div>
+    <div class="grid-4" style="margin-bottom:16px;">${kpi('En ligne')}</div>
+    ${rows.length>0?`<div class="card" style="margin-bottom:16px;">
+      <div class="card-title">Évolution mensuelle ${annee}</div>
+      <div style="display:flex;align-items:flex-end;gap:6px;height:90px;padding-bottom:18px;position:relative;">
+        ${moisCourt.map((m,i)=>{ const v=monthly[i]; const h=v>0?Math.max((v/maxMonth)*60,4):2;
+          return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;">
+            <div style="font-size:9px;font-weight:700;color:var(--accent);white-space:nowrap;">${v>0?v.toFixed(0)+'€':''}</div>
+            <div style="width:100%;height:${h}px;background:${v>0?'var(--accent)':'var(--border)'};border-radius:3px 3px 0 0;"></div>
+            <div style="font-size:9px;color:#555;position:absolute;bottom:0;">${m}</div></div>`; }).join('')}
+      </div></div>`:''}
+    <div class="card">
+      <div class="card-title">Détail des ventes ${annee} (${rows.length})</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Type</th><th>Lieu / Détail</th><th>Désignation</th><th>Paiements</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>
+          ${rows.length>0 ? rows.map(r=>{ const t=TYPES[r.type]; return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
+            <td style="font-size:12px;font-weight:600;">${formatDateMarche(r.date)}</td>
+            <td><span class="badge" style="background:${t.bg};color:${t.col};font-size:10px;">${t.txt}</span></td>
+            <td style="font-weight:700;">${r.lieu||'—'}</td>
+            <td style="font-size:12px;">${r.desig||'—'}</td>
+            <td style="font-size:12px;">${payCell(r.pm)}</td>
+            <td style="text-align:right;font-weight:800;color:var(--accent);">${r.tot.toFixed(2)}€</td></tr>`; }).join('')
+          : `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;font-style:italic;">Aucune vente en ${annee}</td></tr>`}
+          ${rows.length>0?`<tr style="background:rgba(255,229,0,.08);"><td colspan="5" style="font-weight:800;text-align:right;">TOTAL ${annee}</td><td style="font-weight:800;color:var(--accent);text-align:right;">${total.toFixed(2)} €</td></tr>`:''}
+        </tbody></table></div>
+    </div>`;
 }
 
 function openAddMarcheAnnee(annee) {
