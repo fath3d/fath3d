@@ -1820,7 +1820,8 @@ function managerComputeTotalCA(predicate) {
   const datesCaisseSet = new Set(caisse.map(h => h.date));
   const caVentesMarche = ventesMarche.reduce((s,v)=>{
     if(datesCaisseSet.has(v.date)) return s;
-    const t = (Number(v.total)||0) + (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
+    const _det = (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
+    const t = _det > 0 ? _det : (Number(v.total)||0); // le détail fait foi : on n'ajoute plus l'ancien « total » (double comptage)
     return s + t;
   },0);
   const caCaisse = caisse.reduce((s,h)=>safeAdd(s,h.total),0);
@@ -12328,7 +12329,8 @@ function renderURSSAF(el, actions) {
         (db.sales||[]).reduce((s,v)=>s+(Number(v.total)||0),0)
         + (db.ventesMarche||[]).reduce((s,v)=>{
             if(datesCaisseSet.has(v.date)) return s;
-            return s + (Number(v.total)||0) + (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0);
+            const _det = (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
+            return s + (_det > 0 ? _det : (Number(v.total)||0));
           },0)
         + (db.caisseHistory||[]).reduce((s,h)=>s+(Number(h.total)||0),0)
         + (db.ventesLigne||[]).reduce((s,v)=>s+(Number(v.total)||0),0)
