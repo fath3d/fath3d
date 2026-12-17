@@ -1830,7 +1830,7 @@ function managerComputeTotalCA(predicate) {
 }
 
 function renderDashboard(el, actions) {
-  const dashboardCA = managerComputeTotalCA();
+  const dashboardCA = managerComputeTotalCA(d => String(d||'').startsWith(String(new Date().getFullYear()))); // CA de l'année en cours, à la date d'encaissement
   const {total:totalCA,caVentesBtq,caVentesMarche,caCaisse,caVentesLigne} = dashboardCA;
   // CA 2025 pour référence
   const safeVenteTotal = v => { const t=(Number(v.totalEsp)||0)+(Number(v.totalCb)||0)+(Number(v.totalOther)||0); return t>0?t:(Number(v.total)||0); };
@@ -12325,15 +12325,17 @@ function renderURSSAF(el, actions) {
 
       // CA total annuel (toutes sources, pas juste URSSAF)
       const datesCaisseSet = new Set((db.caisseHistory||[]).map(h => h.date));
+      const _anCA = String(new Date().getFullYear());
+      const _dansAn = v => String(v.date||'').startsWith(_anCA);
       const caTotalAnnuel = (
-        (db.sales||[]).reduce((s,v)=>s+(Number(v.total)||0),0)
-        + (db.ventesMarche||[]).reduce((s,v)=>{
+        (db.sales||[]).filter(_dansAn).reduce((s,v)=>s+(Number(v.total)||0),0)
+        + (db.ventesMarche||[]).filter(_dansAn).reduce((s,v)=>{
             if(datesCaisseSet.has(v.date)) return s;
             const _det = (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
             return s + (_det > 0 ? _det : (Number(v.total)||0));
           },0)
-        + (db.caisseHistory||[]).reduce((s,h)=>s+(Number(h.total)||0),0)
-        + (db.ventesLigne||[]).reduce((s,v)=>s+(Number(v.total)||0),0)
+        + (db.caisseHistory||[]).filter(_dansAn).reduce((s,h)=>s+(Number(h.total)||0),0)
+        + (db.ventesLigne||[]).filter(_dansAn).reduce((s,v)=>s+(Number(v.total)||0),0)
       );
       const caEstime = (caTotalAnnuel / joursEcoules) * 365;
 
