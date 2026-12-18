@@ -1819,7 +1819,7 @@ function managerComputeTotalCA(predicate) {
   const caVentesBtq = sales.filter(s=>s.depot==='boutA'||s.depot==='boutB'||s.depot==='boutC'||boutiquesExtra().some(b=>b.id===s.depot)).reduce((s,v)=>safeAdd(s,v.total),0);
   const datesCaisseSet = new Set(caisse.map(h => h.date));
   const caVentesMarche = ventesMarche.reduce((s,v)=>{
-    if(datesCaisseSet.has(v.date)) return s;
+    if(datesCaisseSet.has(v.date) && !/particulier|pro|asso/i.test(String(v.client||''))) return s;
     const _det = (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
     const t = _det > 0 ? _det : (Number(v.total)||0); // le détail fait foi : on n'ajoute plus l'ancien « total » (double comptage)
     return s + t;
@@ -3483,7 +3483,7 @@ function renderMarchesAnnee(el, actions, annee) {
    Boutique = ventes boutiques du Livre de recettes (db.sales) uniquement ; En ligne = Ventes en Ligne. Le crayon ✏️ modifie l'enregistrement d'origine. */
 function renderVentes2026(el, actions) {
   const annee = '2026';
-  actions.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="exportVentes2026CSV()">📊 Excel (CSV)</button> <button class="btn btn-secondary btn-sm" onclick="exportVentes2026PDF()">📄 PDF</button>`;
+  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="v26New()">+ Nouvelle vente</button> <button class="btn btn-secondary btn-sm" onclick="exportVentes2026CSV()">📊 Excel (CSV)</button> <button class="btn btn-secondary btn-sm" onclick="exportVentes2026PDF()">📄 PDF</button>`;
   const num = x => Number(x)||0;
   const esc = x => String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const vt = v => { const s = num(v.totalEsp)+num(v.totalCb)+num(v.totalVrt)+num(v.totalChq)+num(v.totalOther); return s>0 ? s : num(v.total); };
@@ -3526,7 +3526,7 @@ function renderVentes2026(el, actions) {
   });
   Object.values(jours).forEach(j => { j.lieu = j.lieu || nomMarche(j.date) || 'Caisse marché'; j.desig = 'Caisse marché · ' + j.n + ' ticket' + (j.n>1?'s':''); rows.push(j); });
   // 2) Ventes Marché des jours sans ticket de caisse
-  (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(annee) && !datesCaisse.has(v.date)).forEach(v => {
+  (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(annee) && (!datesCaisse.has(v.date) || typeDe(v.client)==='Particulier' || typeDe(v.client)==='Pro/Asso')).forEach(v => {
     const lieu = v.marche || v.lieu || '';
     const tot = vt(v); const enLigne = String(lieu).toUpperCase()==='VINTED';
     rows.push({date:v.date, type: enLigne ? 'En ligne' : typeDe(v.client), lieu, desig:v.designation||'', pm: enLigne ? toVirement(tot) : repart(v, tot), tot, src:{k:'vm', id:v.id}});
@@ -3615,13 +3615,92 @@ function renderVentes2026(el, actions) {
             <td style="font-size:12px;">${esc(r.desig)||'—'}</td>
             <td style="font-size:12px;">${payCell(r.pm)}</td>
             <td style="text-align:right;font-weight:800;color:var(--accent);">${r.tot.toFixed(2)}€</td>
-            <td style="white-space:nowrap;" onclick="event.stopPropagation()"><button class="btn btn-secondary btn-sm" onclick="v26Edit(${i})" title="Modifier">✏️</button></td></tr>`; }).join('')
+            <td style="white-space:nowrap;" onclick="event.stopPropagation()"><button class="btn btn-secondary btn-sm" onclick="v26Edit(${i})" title="Modifier">✏️</button> <button class="btn btn-danger btn-sm" onclick="v26Del(${i})" title="Supprimer">🗑️</button></td></tr>`; }).join('')
           : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px;font-style:italic;">Aucune vente en ${annee}</td></tr>`}
           ${rows.length>0?`<tr style="background:rgba(255,229,0,.08);"><td colspan="5" style="font-weight:800;text-align:right;">TOTAL ${annee}</td><td style="font-weight:800;color:var(--accent);text-align:right;">${total.toFixed(2)} €</td><td></td></tr>`:''}
         </tbody></table></div>
     </div>`;
 }
 
+/* + Nouvelle vente (page Ventes 2026) : enregistre au bon endroit selon le type */
+function v26New() {
+  const today = (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0,10);
+  const esc = x => String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const dep = [['boutA','Btq de Véro'],['boutB','Arts Complices'],['boutC','La Créatique']].concat(boutiquesExtra().map(b=>[b.id,b.nom])).map(d=>`<option value="${d[0]}">${esc(d[1])}</option>`).join('');
+  openModal(`<div class="modal-title">+ Nouvelle vente</div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="n26-date" value="${today}"></div>
+      <div class="form-group"><label class="form-label">Type</label><select class="form-select" id="n26-type" onchange="v26NewType()">
+        <option value="Marché">🏪 Marché</option><option value="Particulier">👤 Particulier</option><option value="Pro/Asso">🏢 Pro/Asso</option><option value="Boutique">🏬 Boutique</option><option value="En ligne">🛍️ En ligne</option></select></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group" id="n26-g-lieu"><label class="form-label" id="n26-l-lieu">Lieu / Nom</label><input class="form-input" id="n26-lieu" placeholder="Ex : Pont d'Ain Super U"></div>
+      <div class="form-group" id="n26-g-depot" style="display:none;"><label class="form-label">Boutique</label><select class="form-select" id="n26-depot">${dep}</select></div>
+      <div class="form-group"><label class="form-label">Désignation</label><input class="form-input" id="n26-desig" value="Ventes produits divers"></div>
+    </div>
+    <div id="n26-multi">
+      <div class="grid-2"><div class="form-group"><label class="form-label" style="color:#64dc64;">💵 Espèces (€)</label><input type="number" class="form-input" id="n26-esp" value="0" min="0" step="0.01"></div>
+        <div class="form-group"><label class="form-label" style="color:#6496ff;">💳 Carte (€)</label><input type="number" class="form-input" id="n26-cb" value="0" min="0" step="0.01"></div></div>
+      <div class="grid-2"><div class="form-group"><label class="form-label" style="color:#c864ff;">🏦 Virement (€)</label><input type="number" class="form-input" id="n26-vrt" value="0" min="0" step="0.01"></div>
+        <div class="form-group"><label class="form-label" style="color:#ffe500;">📝 Autre / chèque (€)</label><input type="number" class="form-input" id="n26-autre" value="0" min="0" step="0.01"></div></div>
+    </div>
+    <div id="n26-single" style="display:none;"><div class="grid-2">
+      <div class="form-group"><label class="form-label">Montant (€)</label><input type="number" class="form-input" id="n26-total" value="0" min="0" step="0.01"></div>
+      <div class="form-group" id="n26-g-pay"><label class="form-label">Paiement</label><select class="form-select" id="n26-pay"><option value="VRT">🏦 Virement</option><option value="ESP">💵 Espèces</option><option value="CB">💳 Carte</option></select></div></div></div>
+    <div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="v26NewSave()">Enregistrer</button></div>`);
+}
+function v26NewType() {
+  const t = document.getElementById('n26-type').value;
+  const bt = t==='Boutique', lg = t==='En ligne';
+  document.getElementById('n26-multi').style.display = (bt||lg) ? 'none' : '';
+  document.getElementById('n26-single').style.display = (bt||lg) ? '' : 'none';
+  document.getElementById('n26-g-depot').style.display = bt ? '' : 'none';
+  document.getElementById('n26-g-lieu').style.display = bt ? 'none' : '';
+  document.getElementById('n26-l-lieu').textContent = lg ? 'Site / plateforme' : 'Lieu / Nom';
+  document.getElementById('n26-lieu').placeholder = lg ? 'Ex : FATH 3D, Vinted' : "Ex : Pont d'Ain Super U";
+  document.getElementById('n26-g-pay').style.display = lg ? 'none' : '';
+}
+function v26NewSave() {
+  const g = id => document.getElementById(id).value;
+  const n = id => +g(id) || 0;
+  const type = g('n26-type'), date = g('n26-date'), desig = g('n26-desig').trim() || 'Ventes produits divers';
+  if(!date) { showToast('Choisis une date', false); return; }
+  if(type==='Boutique') {
+    const total = n('n26-total'); if(total <= 0) { showToast('Mets un montant > 0 !', false); return; }
+    const depot = g('n26-depot'); const nom = (boutiquesExtra().find(b=>b.id===depot)||{}).nom || (depot==='boutA'?'Btq de Véro':depot==='boutB'?'Arts Complices':'La Créatique');
+    if(!db.sales) db.sales = [];
+    db.sales.push({id: db.nextId.sale++, date, productId:0, productName:desig, client:nom, qty:1, total, depot, payment:g('n26-pay')});
+  } else if(type==='En ligne') {
+    const total = n('n26-total'); if(total <= 0) { showToast('Mets un montant > 0 !', false); return; }
+    if(!db.ventesLigne) db.ventesLigne = [];
+    if(!db.nextVenteLigneId) db.nextVenteLigneId = (db.ventesLigne.reduce((m,v)=>Math.max(m,v.id||0),0))+1;
+    db.ventesLigne.push({id: db.nextVenteLigneId++, date, plateforme:g('n26-lieu').trim(), produit:desig, total, frais:0});
+  } else {
+    const esp=n('n26-esp'), cb=n('n26-cb'), vrt=n('n26-vrt'), autre=n('n26-autre');
+    if(esp+cb+vrt+autre <= 0) { showToast('Mets au moins un montant > 0 !', false); return; }
+    if(type==='Marché' && (db.caisseHistory||[]).some(h=>h.date===date)) { showToast('Ce jour a déjà des tickets de la Caisse Marché : la vente du marché se fait par la caisse', false); return; }
+    if(!db.ventesMarche) db.ventesMarche = [];
+    if(!db.nextVenteMarcheId) db.nextVenteMarcheId = (db.ventesMarche.reduce((m,v)=>Math.max(m,v.id||0),0))+1;
+    db.ventesMarche.push({id: db.nextVenteMarcheId++, date, marche:g('n26-lieu').trim(), client:type, designation:desig,
+      totalEsp:esp, totalCb:cb, totalVrt:vrt, totalChq:autre, totalOther:0,
+      payment:(esp>0&&cb>0) ? 'MIX' : esp>0 ? 'ESP' : cb>0 ? 'CB' : vrt>0 ? 'VRT' : 'CHQ'});
+  }
+  saveData(); closeModal(); showToast('Vente ajoutée ✅', true);
+  render('ventes2026');
+}
+/* 🗑️ Supprimer une ligne de Ventes 2026 : supprime l'enregistrement d'origine, après confirmation */
+function v26Del(i) {
+  const r = (window._v26||[])[i]; if(!r) return;
+  const k = r.src.k;
+  if(k==='caisse') { showToast('Cette ligne regroupe les tickets de la Caisse Marché : supprime-les depuis la caisse', false); return; }
+  if(!confirm('Supprimer cette vente ?\n\n' + r.date + ' · ' + r.lieu + ' · ' + r.tot.toFixed(2) + ' €\n\nCette suppression est définitive.')) return;
+  if(k==='vm') db.ventesMarche = (db.ventesMarche||[]).filter(x=>x.id!==r.src.id);
+  else if(k==='sale') db.sales = (db.sales||[]).filter(x=>x.id!==r.src.id);
+  else if(k==='ligne') db.ventesLigne = (db.ventesLigne||[]).filter(x=>x.id!==r.src.id);
+  else if(k==='recette') db.recettesManuelles = (db.recettesManuelles||[]).filter(x=>x.id!==r.src.id);
+  saveData(); showToast('Vente supprimée 🗑️', true);
+  render('ventes2026');
+}
 /* ✏️ Modifier une ligne de Ventes 2026 : corrige l'enregistrement d'origine */
 function v26Edit(i) {
   const r = (window._v26||[])[i]; if(!r) return;
@@ -12330,7 +12409,7 @@ function renderURSSAF(el, actions) {
       const caTotalAnnuel = (
         (db.sales||[]).filter(_dansAn).reduce((s,v)=>s+(Number(v.total)||0),0)
         + (db.ventesMarche||[]).filter(_dansAn).reduce((s,v)=>{
-            if(datesCaisseSet.has(v.date)) return s;
+            if(datesCaisseSet.has(v.date) && !/particulier|pro|asso/i.test(String(v.client||''))) return s;
             const _det = (Number(v.totalEsp)||0) + (Number(v.totalCb)||0) + (Number(v.totalOther)||0) + (Number(v.totalVrt)||0) + (Number(v.totalChq)||0);
             return s + (_det > 0 ? _det : (Number(v.total)||0));
           },0)
