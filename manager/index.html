@@ -895,7 +895,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.36 ✅ (imprimantes : ajout + ordre · tri du stock · boutons Catalogue)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.37 ✅ (nuage de synchro + Jarvis déplaçables sur téléphone)</div>
     </div>
   </nav>
 
@@ -16964,14 +16964,42 @@ const FSync = (function(){
       + '#fsync-pill.ok{background:#1f6f4a}#fsync-pill.sync{background:#2866b8}#fsync-pill.off{background:#b86b00}#fsync-pill.err{background:#b3261e}'
       + '#fsync-banner{position:fixed;top:0;left:0;right:0;z-index:9500;display:none;background:#b3261e;color:#fff;padding:10px 14px;font:700 13px "Exo 2",sans-serif;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 2px 12px rgba(0,0,0,.4)}'
       + '#fsync-banner button{background:#fff;color:#b3261e;border:0;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer}'
-      + '@media(max-width:700px){#fsync-pill{right:10px;bottom:70px;font-size:11px}}';
+      // téléphone : la pastille devient un petit nuage sans texte (déplaçable, voir script « fath-float-drag »)
+      + '@media(max-width:760px){#fsync-pill{right:auto;left:12px;bottom:64px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}}'
+      + '#fsync-bubble{position:fixed;z-index:9100;max-width:min(300px,86vw);background:#1b1b1b;color:#fff;border:1px solid #444;border-radius:12px;padding:10px 12px;font:600 13px "Exo 2",sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.5)}'
+      + '#fsync-bubble a{display:inline-block;margin:8px 12px 0 0;color:#f2c200;font-weight:800;cursor:pointer;text-decoration:underline}';
     document.head.appendChild(st);
-    const p = document.createElement('div'); p.id = 'fsync-pill'; p.onclick = openPanel; document.body.appendChild(p);
+    const p = document.createElement('div'); p.id = 'fsync-pill'; p.onclick = onPillClick; document.body.appendChild(p);
+    window.addEventListener('resize', updatePill);
     const b = document.createElement('div'); b.id = 'fsync-banner'; document.body.appendChild(b);
+  }
+  // Téléphone : un appui sur le nuage affiche l'état + l'heure dans une petite bulle ; ordinateur : panneau de détails comme avant.
+  function closeBubble(){ const o = document.getElementById('fsync-bubble'); if(o) o.remove(); document.removeEventListener('pointerdown', bubbleOutside, true); clearTimeout(bubbleTimer); }
+  let bubbleTimer = null;
+  function bubbleOutside(e){ const o = document.getElementById('fsync-bubble'), p = document.getElementById('fsync-pill'); if(o && !o.contains(e.target) && !(p && p.contains(e.target))) closeBubble(); }
+  function onPillClick(){
+    if(window.innerWidth > 760){ openPanel(); return; }
+    if(Date.now() - ((document.getElementById("fsync-pill")||{}).__fmDragEnd || 0) < 500) return; // fin d'un déplacement, pas un appui
+    if(document.getElementById('fsync-bubble')){ closeBubble(); return; }
+    const p = document.getElementById('fsync-pill'); if(!p) return;
+    const bu = document.createElement('div'); bu.id = 'fsync-bubble';
+    bu.innerHTML = '<div class="fsb-t"></div><a data-a="det">Détails</a><a data-a="pos">↺ Replacer les boutons</a>';
+    bu.querySelector('.fsb-t').textContent = pillText()[1];
+    bu.querySelector('[data-a="det"]').onclick = function(){ closeBubble(); openPanel(); };
+    bu.querySelector('[data-a="pos"]').onclick = function(){ closeBubble(); try { window.FathFloat && window.FathFloat.reset(); } catch(e){} };
+    document.body.appendChild(bu);
+    const r = p.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = bu.offsetWidth;
+    bu.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + 'px';
+    if(r.top > H/2) bu.style.bottom = (H - r.top + 8) + 'px'; else bu.style.top = (r.bottom + 8) + 'px';
+    document.addEventListener('pointerdown', bubbleOutside, true);
+    bubbleTimer = setTimeout(closeBubble, 7000);
   }
   function updatePill(){
     const p = document.getElementById('fsync-pill'); if(!p) return;
-    const [cls, txt] = pillText(); p.className = cls; p.textContent = txt;
+    const [cls, txt] = pillText(); p.className = cls;
+    if(window.innerWidth <= 760){ p.textContent = txt.split(' ')[0]; p.title = txt; } // téléphone : juste le symbole
+    else { p.textContent = txt; p.removeAttribute('title'); }
+    const bu = document.getElementById('fsync-bubble'); if(bu){ const t = bu.querySelector('.fsb-t'); if(t) t.textContent = txt; }
     const b = document.getElementById('fsync-banner'); if(!b) return;
     if(status === 'error'){
       b.style.display = 'flex';
@@ -26925,6 +26953,78 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
   });
   Object.defineProperty(root,'JarvisVoice7',{value:API,enumerable:false,configurable:false,writable:false});
 })(typeof window!=='undefined'?window:globalThis);
+</script>
+
+<script id="fath-float-drag">
+/* Téléphone (écran <= 760 px) : Jarvis devient un petit rond et, comme le nuage de synchro, se déplace
+   en le maintenant appuyé puis en le glissant. La position est gardée sur l'appareil (localStorage).
+   Le rond jaune du menu reste fixe. Ne touche ni aux données ni au code de Jarvis. */
+(function(){
+  'use strict';
+  var KEY='fath3d_float_pos_v1', IDS={'jarvis-text-open':'jarvis','fsync-pill':'sync'};
+  function mobile(){ return window.innerWidth<=760; }
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function save(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){} }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function clearPos(el){ el.style.left=el.style.top=el.style.right=el.style.bottom=''; }
+  function setXY(el,x,y){
+    var w=el.offsetWidth||44,h=el.offsetHeight||44,W=window.innerWidth,H=window.innerHeight;
+    el.style.left=clamp(x,4,Math.max(4,W-w-4))+'px'; el.style.top=clamp(y,4,Math.max(4,H-h-4))+'px';
+    el.style.right='auto'; el.style.bottom='auto';
+  }
+  function apply(el){
+    var id=IDS[el.id]; if(!mobile()){ clearPos(el); return; }
+    var p=load()[id]; if(!p){ clearPos(el); return; }
+    var w=el.offsetWidth||44,h=el.offsetHeight||44;
+    setXY(el,p.fx*(window.innerWidth-w),p.fy*(window.innerHeight-h));
+  }
+  function applyAll(){ Object.keys(IDS).forEach(function(i){ var e=document.getElementById(i); if(e) apply(e); }); }
+  function attach(el){
+    if(el.__fmDrag) return; el.__fmDrag=true;
+    var timer=null,drag=false,sx=0,sy=0,bx=0,by=0,pid=null;
+    el.addEventListener('contextmenu',function(e){ if(mobile()) e.preventDefault(); });
+    el.addEventListener('click',function(e){
+      if(Date.now()-(el.__fmDragEnd||0)<500){ e.stopImmediatePropagation(); e.preventDefault(); }
+    },true);
+    el.addEventListener('pointerdown',function(e){
+      if(!mobile()||(e.pointerType==='mouse'&&e.button!==0)) return;
+      sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=false;
+      clearTimeout(timer);
+      timer=setTimeout(function(){
+        var r=el.getBoundingClientRect(); bx=r.left; by=r.top; drag=true;
+        try{ el.setPointerCapture(pid); }catch(x){}
+        el.style.transform='scale(1.18)'; el.style.opacity='.9';
+        try{ if(navigator.vibrate) navigator.vibrate(15); }catch(x){}
+      },350);
+    });
+    el.addEventListener('pointermove',function(e){
+      if(!drag){ if(timer&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)){ clearTimeout(timer); timer=null; } return; }
+      e.preventDefault(); setXY(el,bx+e.clientX-sx,by+e.clientY-sy);
+    });
+    function end(){
+      clearTimeout(timer); timer=null;
+      if(!drag) return;
+      drag=false; el.style.transform=''; el.style.opacity='';
+      el.__fmDragEnd=Date.now();
+      var r=el.getBoundingClientRect(),W=window.innerWidth,H=window.innerHeight,w=el.offsetWidth||44,h=el.offsetHeight||44;
+      var all=load(); all[IDS[el.id]]={fx:clamp(r.left/Math.max(1,W-w),0,1),fy:clamp(r.top/Math.max(1,H-h),0,1)}; save(all);
+    }
+    el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+    apply(el);
+  }
+  var st=document.createElement('style');
+  st.textContent='@media (max-width:760px){'
+    +'#jarvis-text-open.j4-launcher{right:auto;left:12px;bottom:12px;width:44px;height:44px;padding:0;font-size:0;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'
+    +'#jarvis-text-open.j4-launcher::before{content:"\\2726";font-size:20px;line-height:1}'
+    +'#jarvis-text-open.j4-launcher[hidden]{display:none}}';
+  document.head.appendChild(st);
+  window.FathFloat={ reset:function(){ save({}); applyAll(); } };
+  var tries=0, iv=setInterval(function(){
+    Object.keys(IDS).forEach(function(i){ var e=document.getElementById(i); if(e) attach(e); });
+    if(++tries>60||(document.getElementById('jarvis-text-open')&&document.getElementById('fsync-pill')&&tries>4)) clearInterval(iv);
+  },400);
+  window.addEventListener('resize',applyAll);
+})();
 </script>
 
 </body></html>
