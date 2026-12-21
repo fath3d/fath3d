@@ -919,7 +919,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.43 ✅ (Jarvis : ventes rapides, article libre)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.44 ✅ (Jarvis : pages et planning à la voix)</div>
     </div>
   </nav>
 
@@ -1889,7 +1889,7 @@ function renderBase(page) {
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
   replierStockMarche();
-  if(page !== 'jarvisDirect' && window.JarvisDirect) JarvisDirect.quitter();   // le micro ne reste jamais ouvert ailleurs
+  if(page !== 'jarvisDirect' && window.JarvisDirect) JarvisDirect.quitter();   // micro coupé, sauf si Jarvis a ouvert lui-même la page (barre visible)
   switch(page) {
     case 'dashboard': renderDashboard(content, actions); break;
     case 'stats': renderStats(content, actions); break;
@@ -27246,10 +27246,11 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
 #jl #jl-parler{width:100%;min-height:72px;font-size:19px;touch-action:none;user-select:none;-webkit-user-select:none}
 #jl #jl-parler.actif{background:#44cc88;border-color:#44cc88}
 @media (max-width:600px){#jl .ligne{gap:5px}#jl .nom{flex-basis:100%}#jl .ligne button{padding:8px 6px;min-width:36px;font-size:15px}#jl .qte{width:42px;padding:8px 2px}#jl .prix{width:50px;padding:8px 2px}#jl input[type=number]{-moz-appearance:textfield;appearance:textfield}#jl input[type=number]::-webkit-inner-spin-button{display:none}}
+#jl-barre{position:fixed;left:8px;right:8px;bottom:76px;margin:0 auto;width:fit-content;z-index:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:#000;border:2px solid #ffe500;border-radius:14px;padding:8px;box-shadow:0 4px 18px rgba(0,0,0,.6)}#jl-barre b{color:#44cc88}#jl-barre button{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:8px 12px;min-height:44px;font:inherit;cursor:pointer;touch-action:none;user-select:none}#jl-barre button.actif{background:#44cc88;color:#000}#jl-barre b{flex:1 0 100%;text-align:center}#jl-barre [hidden]{display:none}
 #jl-dit p{margin-top:6px!important}#jl-dit{max-height:180px;overflow:auto}
 </style>
 <script>
-/* ===== JARVIS EN DIRECT (v3.43) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
+/* ===== JARVIS EN DIRECT (v3.44) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
 (function () {
 'use strict';
 const MODELE = 'gemini-live-1';
@@ -27292,7 +27293,7 @@ function ecart(a, b) { let d = [...Array(b.length + 1).keys()]; for (let i = 1; 
 const abrege = (a, b) => a.length >= 3 && a !== 'mini' && b.startsWith(a);   // AXO = axolotl
 const proche = (a, b) => a === b || abrege(a, b) || abrege(b, a) || (Math.min(a.length, b.length) >= 5 && ecart(a, b) <= Math.floor(Math.max(a.length, b.length) / 4));
 function correspond(entendu, p) {
-  const h = mots(entendu), nom = mots(p.name), cat = mots(p.categorie);
+  const nom = mots(p.name), cat = mots(p.categorie), h = mots(entendu).filter(w => !(w === 'mini' && p.categorie === 'Minimaux' && !nom.includes('mini')));
   if (!(h.some(w => nom.some(n => proche(w, n))) || (h.length && h.filter(w => !cat.includes(w)).join('') === nom.join('')))) return false;
   const connus = new Set(db.products.flatMap(x => [...mots(x.name), ...mots(x.categorie)]));   // un mot du catalogue qui n'est pas dans ce produit = autre produit
   return !h.some(w => w.length > 2 && connus.has(w) && ![...nom, ...cat].some(n => proche(w, n)));
@@ -27334,6 +27335,38 @@ function resume() {
   return r;
 }
 const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && n >= min && n <= 999 ? n : null; };
+
+/* ---------- Pages et planning ---------- */
+let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
+const SANS_ECRAN = new Set(['ouvrir_page', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock']);
+const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
+const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
+const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
+function couleur(nom) {
+  const t = mots(nom), p = palette(), exact = p.find(c => norm(c.name) === norm(nom)); if (exact) return {def: exact};
+  const l = p.filter(c => t.length && t.every(w => mots(c.name).some(n => n === w || n === w + 'e' || w === n + 'e')));
+  return l.length === 1 ? {def: l[0]} : {choix: l.slice(0, 10).map(c => c.name)};
+}
+const heureSwap = h => { const m = String(h || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{1,2})$/); return m && +m[1] < 100 && +m[2] < 60 ? m[1].padStart(2, '0') + ':' + m[2].padStart(2, '0') : null; };
+// Couleurs et swaps dictés : noms vérifiés dans la palette, jamais devinés. Même format que l'éditeur de swaps.
+function filaments(couleurs, swaps) {
+  const flou = [], defs = [], def = c => { const t = couleur(c); if (!t.def) { flou.push({couleur: c, choix: t.choix}); return null; } if (!defs.some(d => d.name === t.def.name)) defs.push(t.def); return t.def; };
+  (couleurs || []).forEach(def);
+  const sw = (swaps || []).map((x, i) => { const de = def(x.part || ''), vers = def(x.nouvelle || ''), heure = heureSwap(x.heure); if (!heure) flou.push({swap: i + 1, demander: 'à quel moment (heures et minutes du slicer)'}); return de && vers && {from: pjpHexOf(de.name), to: pjpHexOf(vers.name), heure, fromName: de.name, toName: vers.name}; });
+  return flou.length ? {flou} : {defs, sw};
+}
+const nomCouleur = (nom, hex) => nom || (palette().find(c => hex && String(c.hex).toLowerCase() === String(hex).toLowerCase()) || {}).name || (hex ? pjpColorDef(hex).name : '') || '?';
+const direSwaps = sw => (sw || []).map(x => `${nomCouleur(x.fromName, x.from)} → ${nomCouleur(x.toName, x.to)} à ${x.heure || '?'}`);
+// Amène à l'écran les impressions du jour (ou celle qui vient d'être ajoutée), pas le haut de la page.
+function montrerImpressions(cle) {
+  const l = [...document.querySelectorAll('#content input[onchange^="pjSetStart("]')], e = l.find(x => cle && x.getAttribute('onchange').includes("'" + cle + "'")) || l[0];
+  const bloc = e && (e.closest('.card') || e.parentElement); if (bloc) bloc.scrollIntoView({block: 'start'});
+}
+function planning(jour) {   // seulement les impressions : aucun montant
+  pjRecalcAll(); const nom = k => (planPrinters().find(p => p.key === k) || {}).nom || k;
+  const l = ((db.planningJour || {})[jour] || {}).impressions || [];
+  return {jour, a_lancer: l.filter(i => !i.done).sort((a, b) => String(a.heureDebut).localeCompare(String(b.heureDebut))).slice(0, 25).map(i => ({nom: i.nom + (i.part ? ' ' + i.part : ''), imprimante: nom(i.printer), debut: i.heureDebut, fin: i.heureFin + (i.finDemain ? ' le lendemain' : ''), duree: i.duree, couleurs: (i.couleurs || []).map(c => c.name || c), ...((i.swaps || []).length ? {swaps: direSwaps(i.swaps)} : {})})), deja_faits: l.filter(i => i.done).length, en_attente_sans_imprimante: (db.printQueue || []).slice(0, 20).map(i => i.nom)};
+}
 
 /* ---------- Actions que Jarvis peut demander ---------- */
 const ACTIONS = {
@@ -27377,6 +27410,11 @@ const ACTIONS = {
     if (!n) return {ok: false, erreur: "demander le nom de l'article"};
     if (prix === undefined || !(x > 0 && x < 10000)) return {ok: false, erreur: 'demander le prix'};
     if (q === null) return {ok: false, erreur: 'quantité invalide'};
+    // « figurine à 15 » demandé en article libre : c'est une case de la caisse, sinon la promo serait perdue
+    const m = mots(n), sansPack = m.filter(w => w !== 'pack');
+    if (x === 5 && m.includes('pack') && sansPack.length === 1 && proche(sansPack[0], 'minimau')) return ACTIONS.vente_rapide({ventes: [{categorie: 'Minimaux', pack_minimaux: true, quantite: q, entendu}]});
+    const c = m.length && [...rapides()].filter(([k, px]) => px.includes(x) && m.every(w => mots(k).some(z => proche(w, z)))).sort((a, b) => mots(a[0]).length - mots(b[0]).length)[0];
+    if (c) return ACTIONS.vente_rapide({ventes: [{categorie: c[0], prix: x, quantite: q, entendu}]});
     S.mode = 'caisse'; lignes().push({id: idRapide(), rapide: {libre: true, nom: n, prix: x}, qte: q, entendu, vu: false}); return resume();
   },
   corriger_ligne({produit_id, quantite, prix, offert}) {
@@ -27411,12 +27449,118 @@ const ACTIONS = {
     if (S.lignes.caisse.length) return {ok: false, erreur: "un panier est déjà en cours, le mettre en attente ou l'encaisser d'abord"};
     const [t] = S.attente.splice(i, 1); S.lignes.caisse = t.lignes; S.paiement = t.paiement; S.mode = 'caisse'; return resume();
   },
+  ouvrir_page({page: cle, date}) {
+    if (!PAGES().some(([k]) => k === cle)) return {ok: false, erreur: 'page inconnue', pages: PAGES().map(([k, n]) => k + ' : ' + n)};
+    if (['vocal', 'inventaireVocal'].includes(cle)) return {ok: false, erreur: "cette page a son propre micro, l'ouvrir au doigt"};
+    if (currentPage === 'pos' && cle !== 'pos' && caisseCart.length) return {ok: false, erreur: "un ticket est en cours dans la caisse, le terminer d'abord"};
+    if (cle === 'planningJour') { window._planningJourDate = jourValide(date) || todayISO(); window._planningJourMode = 'jour'; }
+    suivre = cle !== 'jarvisDirect'; navigate(cle); if (cle === 'planningJour') montrerImpressions();
+    return {ok: true, page_ouverte: pageTitles[cle] || cle, ...(cle === 'planningJour' ? planning(window._planningJourDate) : {a_savoir: "Tu ne vois pas le contenu de cette page. N'annonce aucun chiffre."})};
+  },
+  defiler({direction, texte}) {
+    const c = document.getElementById('content'), z = c.scrollHeight > c.clientHeight + 5 ? c : document.scrollingElement;
+    if (texte) {
+      const t = norm(texte), vus = [...c.querySelectorAll('*')].filter(e => !e.closest('script,style,select') && e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && norm(n.data)) && norm(e.textContent).includes(t) && e.textContent.length < 400);
+      if (!vus.length) return {ok: false, erreur: "ce texte n'est pas visible sur cette page"};
+      const i = vus.indexOf(repere), e = repere = i >= 0 ? vus[(i + 1) % vus.length] : vus[0];   // redemander la même chose va au suivant
+      e.scrollIntoView({block: 'center'}); const o = e.style.outline; e.style.outline = '3px solid #ffe500'; setTimeout(() => { e.style.outline = o; }, 4000);
+      return {ok: true, trouve: true, nombre: vus.length};
+    }
+    const h = z.clientHeight * .75, avant = z.scrollTop;
+    z.scrollTop = direction === 'haut' ? avant - h : direction === 'debut' ? 0 : direction === 'fin' ? z.scrollHeight : avant + h;
+    return {ok: true, ...(z.scrollTop === avant ? {a_dire: direction === 'haut' || direction === 'debut' ? 'déjà tout en haut' : 'déjà tout en bas'} : {})};
+  },
+  lire_planning({date}) { return {ok: true, ...planning(jourValide(date) || todayISO())}; },
+  stocks_bas({categorie}) {
+    const c = db.products.find(p => norm(p.categorie) === norm(categorie)); if (categorie && !c) return {ok: false, erreur: 'catégorie inconnue', categories: [...rapides().keys()]};
+    const l = db.products.filter(p => !c || p.categorie === c.categorie).map(p => ({produit_id: p.id, nom: String(p.name).trim(), categorie: p.categorie, stock: stockDe(p)})).sort((a, b) => a.stock - b.stock || a.nom.localeCompare(b.nom));
+    return {ok: true, produits: l.slice(0, 12), autres: Math.max(0, l.length - 12), a_zero: l.filter(x => !x.stock).length};
+  },
+  planifier_impressions({plateaux}) {
+    let premier = null; const refus = [], faits = [], lot = Date.now(), imps = planPrintersVisible();
+    for (const r of Array.isArray(plateaux) ? plateaux : []) {
+      const non = (raison, plus) => refus.push({entendu: r.entendu, raison, ...plus}), ps = [];
+      let mauvais = null;
+      for (const x of r.produits || []) {
+        const p = produit(x.produit_id); if (!p) { mauvais = ['produit introuvable, demander de répéter']; break; }
+        if (!x.nom_confirme && !correspond(x.entendu, p)) { mauvais = [`« ${x.entendu} » ne correspond pas à « ${String(p.name).trim()} » (${p.categorie}). Demander, puis renvoyer avec nom_confirme`, {produits_proches: voisins(x.entendu)}]; break; }
+        const memes = db.products.filter(y => norm(y.name) === norm(p.name));
+        if (memes.length > 1 && !x.choix_confirme) { mauvais = ['plusieurs produits portent ce nom, demander la catégorie puis renvoyer avec choix_confirme', {choix: memes.map(y => ({produit_id: y.id, categorie: y.categorie}))}]; break; }
+        ps.push(p);
+      }
+      if (mauvais) { non(...mauvais); continue; }
+      const nom = ps.map(p => String(p.name).trim()).join(' + ') || String(r.nom || '').trim().slice(0, 60).toUpperCase(); if (!nom) { non('demander quoi imprimer'); continue; }
+      const nb = entier(r.nombre ?? 1, 1); if (nb === null || nb > 20) { non('nombre de plateaux invalide'); continue; }
+      const seul = ps.length === 1 ? ps[0] : null, plan = seul ? pjpPlateauxOf(seul.id) : [];
+      let idx = null, base = null;
+      if (plan.length === 1) { base = plan[0]; idx = base.fromPlan ? 0 : null; }
+      else if (plan.length > 1) {
+        if (!r.numero_plateau) { non('ce produit a plusieurs plateaux enregistrés, demander lequel', {plateaux_connus: plan.map((x, i) => ({numero: i + 1, nom: x.part, duree: planMinToDur(x.min)}))}); continue; }
+        base = plan[r.numero_plateau - 1]; if (!base) { non('numéro de plateau inconnu', {nombre_de_plateaux: plan.length}); continue; } idx = r.numero_plateau - 1;
+      }
+      const passe = Object.keys(db.planningJour || {}).sort().reverse().flatMap(d => db.planningJour[d].impressions || []).find(i => i.nom === nom && i.dureeMinutes > 0 && idx === (i.planPlateau ?? null));
+      const minutes = r.duree_minutes !== undefined ? Number(r.duree_minutes) : (base && base.min) || (passe && passe.dureeMinutes) || 0;
+      const fil = filaments(r.couleurs, r.swaps); if (fil.flou) { non('couleur ou moment à préciser, demander', {a_preciser: fil.flou}); continue; }
+      const couleurs = fil.defs.length ? fil.defs : (base && base.colors.length ? base.colors : (passe && passe.couleurs) || []);
+      const hf = seul ? pjpIsHF(seul.id) : /hue ?forge/i.test(nom);
+      if (fil.sw.length && seul && pjpIsFig(seul)) { non("pas de swap sur une figurine dans l'application"); continue; }
+      const swaps = fil.sw.length ? fil.sw : r.sans_swap ? [] : (base && base.swaps.length ? base.swaps : (passe && passe.swaps) || []);
+      const imp = r.imprimante ? imps.find(p => norm(p.nom) === norm(r.imprimante)) : null; if (r.imprimante && !imp) { non('imprimante inconnue', {imprimantes: imps.map(p => p.nom)}); continue; }
+      const manque = [!imp && 'imprimante', !(minutes > 0 && minutes < 6000) && 'durée', !couleurs.length && 'couleurs', hf && !swaps.length && !r.sans_swap && 'swaps (couleur qui part, nouvelle couleur, à quel moment), ou « aucun swap »'].filter(Boolean);
+      if (manque.length) { non('rien ajouté, demander : ' + manque.join(', '), {manque, ...(imp ? {} : {imprimantes: imps.map(p => p.nom)})}); continue; }
+      if (r.heure_depart && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(r.heure_depart)) { non("heure de départ invalide"); continue; }
+      const jour = jourValide(r.date) || todayISO(); if (jour < todayISO()) { non('cette date est passée'); continue; }
+      const attend = Object.values(db.planningJour || {}).some(d => (d.impressions || []).some(i => i.printer === imp.key && !i.done));
+      // Imprimante libre et pas d'heure dite : départ maintenant (arrondi à 5 minutes). Sinon, à la suite.
+      let depart = r.heure_depart || null; if (!depart && !attend) { const m = jour === todayISO() ? Math.min(1435, Math.ceil(pjNowMin() / 5) * 5) : 480; depart = pjFhm(m); }
+      const garde = window._planningJourDate; window._planningJourDate = jour;
+      try {
+        for (let k = 0; k < nb; k++) {
+          const ord = pjNextOrd(imp.key);
+          const ou = pjQueueAppend(imp.key, {productId: seul ? seul.id : null, planPlateau: idx, nom, part: base && plan.length > 1 ? base.part : (nb > 1 ? 'Plateau ' + (k + 1) + '/' + nb : ''), dureeMinutes: minutes, couleurs, swaps, notes: String(r.note || '').slice(0, 200), fromPlan: idx !== null}, k ? null : depart);
+          const i = db.planningJour[ou].impressions.find(x => x.printer === imp.key && x.ord === ord); i._jarvisLot = lot; premier = premier || imp.key;
+          faits.push({nom, imprimante: imp.nom, jour: ou, debut: i.heureDebut, fin: i.heureFin + (i.finDemain ? ' le lendemain' : ''), duree: i.duree, couleurs: couleurs.map(c => c.name), ...(swaps.length ? {swaps: direSwaps(swaps)} : {}), ...(couleurs.length > 1 && imp.type === 'mono' && !swaps.length ? {attention: "cette imprimante n'a qu'une couleur"} : {})});
+        }
+      } finally { window._planningJourDate = garde; }
+    }
+    if (faits.length) { saveData(); dernierLot = lot; suivre = true; window._planningJourDate = faits[0].jour; window._planningJourMode = 'jour'; if (!(currentPage === 'pos' && caisseCart.length)) { navigate('planningJour'); montrerImpressions(premier); } showToast('📅 ' + faits.length + ' plateau' + (faits.length > 1 ? 'x' : '') + ' dans ton planning', true); }
+    return {ok: faits.length > 0, enregistre: faits, ...(refus.length ? {refus} : {})};
+  },
+  corriger_impression({nom, date, debut_actuel, duree_minutes, couleurs, swaps, imprimante, heure_depart, note}) {
+    const t = mots(nom), tous = Object.entries(db.planningJour || {}).flatMap(([d, v]) => (v.impressions || []).filter(i => !i.done).map(i => ({d, i})));
+    let l = tous.filter(({d, i}) => (!date || d === date) && (!debut_actuel || i.heureDebut === pjFmtHeure(debut_actuel)) && t.length && t.every(w => mots(i.nom + ' ' + i.part).some(n => proche(w, n))));
+    if (l.length > 1) { const u = l.filter(x => dernierLot && x.i._jarvisLot === dernierLot); if (u.length === 1) l = u; }
+    if (!l.length) return {ok: false, erreur: "pas trouvé dans les impressions à lancer"};
+    if (l.length > 1) return {ok: false, erreur: 'plusieurs correspondent, demander lequel puis renvoyer avec date et debut_actuel', choix: l.slice(0, 8).map(({d, i}) => ({nom: i.nom + ' ' + i.part, date: d, debut: i.heureDebut}))};
+    const {i} = l[0], fil = filaments(couleurs, swaps); if (fil.flou) return {ok: false, erreur: 'couleur ou moment à préciser, demander', a_preciser: fil.flou};
+    if (fil.sw.length && i.productId != null && pjpIsFig(pjProd(i.productId))) return {ok: false, erreur: "pas de swap sur une figurine dans l'application"};
+    const imp = imprimante ? planPrintersVisible().find(p => norm(p.nom) === norm(imprimante)) : null; if (imprimante && !imp) return {ok: false, erreur: 'imprimante inconnue', imprimantes: planPrintersVisible().map(p => p.nom)};
+    if (duree_minutes !== undefined && !(duree_minutes > 0 && duree_minutes < 6000)) return {ok: false, erreur: 'durée invalide'};
+    if (heure_depart && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(heure_depart)) return {ok: false, erreur: 'heure de départ invalide'};
+    if (couleurs) i.couleurs = fil.defs;
+    if (swaps) { i.swaps = fil.sw; if (!couleurs) fil.defs.forEach(c => { if (!(i.couleurs || []).some(x => (x.name || x) === c.name)) (i.couleurs = i.couleurs || []).push(c); }); }
+    if (duree_minutes) { i.dureeMinutes = Number(duree_minutes); i.duree = planMinToDur(i.dureeMinutes); }
+    if (note !== undefined) i.notes = String(note).slice(0, 200);
+    const avant = i.printer; if (imp && imp.key !== avant) { i.ord = pjNextOrd(imp.key); i.printer = imp.key; if (tous.some(x => x.i !== i && x.i.printer === imp.key)) { i.fixed = false; } pjRecalcPrinter(avant); }
+    if (heure_depart) { i.heureDebut = pjFmtHeure(heure_depart); i.fixed = true; }
+    pjRecalcPrinter(i.printer); saveData(); if (currentPage === 'planningJour') render('planningJour');
+    return {ok: true, corrige: {nom: i.nom, imprimante: pjPrinterName(i.printer), jour: (Object.entries(db.planningJour).find(([, v]) => (v.impressions || []).includes(i)) || [])[0], debut: i.heureDebut, duree: i.duree, couleurs: (i.couleurs || []).map(c => c.name || c), swaps: direSwaps(i.swaps)}};
+  },
+  annuler_planification() {
+    if (!dernierLot) return {ok: false, erreur: 'rien à annuler'};
+    let n = 0; const keys = new Set();
+    Object.values(db.planningJour || {}).forEach(d => { if (d.impressions) d.impressions = d.impressions.filter(i => { if (i._jarvisLot !== dernierLot) return true; n++; keys.add(i.printer); return false; }); });
+    dernierLot = null; if (!n) return {ok: false, erreur: 'ces plateaux ne sont plus dans le planning'};
+    keys.forEach(pjRecalcPrinter); saveData(); if (currentPage === 'planningJour') render('planningJour'); return {ok: true, plateaux_retires: n};
+  },
   lire_stock({produit_id}) {
     const p = produit(produit_id); return p ? {ok: true, nom: p.name, categorie: p.categorie, stock: stockDe(p), prix: p.price} : {ok: false, erreur: 'produit introuvable'};
   },
 };
 function executer(nom, args) {
   if (!Object.hasOwn(ACTIONS, nom)) return {ok: false, erreur: 'action interdite'};
+  // Une vente ou un inventaire dicté depuis une autre page : on revient sur l'écran de Jarvis pour le voir.
+  if (!document.getElementById('jl') && !SANS_ECRAN.has(nom)) { if (currentPage === 'pos' && caisseCart.length) return {ok: false, erreur: "un ticket est en cours dans la caisse, le terminer d'abord"}; navigate('jarvisDirect'); }
   S.message = ''; const r = ACTIONS[nom](args || {}); afficher(); return r;
 }
 
@@ -27516,6 +27660,13 @@ const OUTILS = [
   outil('choisir_paiement', "Note le paiement. N'encaisse pas.", {paiement: {type: 'STRING', enum: ['especes', 'carte']}}, ['paiement']),
   outil('mettre_en_attente', 'Met le panier en attente.'),
   outil('reprendre_ticket', 'Reprend un ticket en attente.', {numero: NB}),
+  outil('ouvrir_page', "Ouvre une page de l'application à l'écran (« ouvre-moi le planning du jour », « ouvre l'URSSAF »).", {page: {type: 'STRING', description: 'clé de la page dans la liste des pages'}, date: {type: 'STRING', description: 'AAAA-MM-JJ, seulement pour planningJour'}}, ['page']),
+  outil('defiler', "Fait défiler la page ouverte. Avec texte : va directement à ce mot (« descends jusqu'à novembre » : texte novembre). Sans texte : direction.", {direction: {type: 'STRING', enum: ['bas', 'haut', 'debut', 'fin']}, texte: TX}),
+  outil('lire_planning', 'Lit les impressions prévues un jour : quoi lancer, quand et sur quelle imprimante.', {date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}}),
+  outil('stocks_bas', 'Liste les produits qui ont le moins de stock, dans une catégorie ou partout.', {categorie: TX}),
+  outil('planifier_impressions', "Enregistre des plateaux dans le planning d'impression et l'affiche. Un plateau peut mélanger plusieurs produits. Ne démarre pas l'imprimante.", {plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {produits: {type: 'ARRAY', description: 'tous les produits du même plateau', items: {type: 'OBJECT', properties: {produit_id: NB, entendu: {type: 'STRING', description: 'nom de ce seul produit comme il a été dit, avec sa catégorie si elle est dite'}, choix_confirme: {type: 'BOOLEAN', description: 'true si la catégorie a été dite ou est évidente (« mini renard » : Minimaux)'}, nom_confirme: {type: 'BOOLEAN', description: 'true seulement après un refus et un oui de la personne'}}, required: ['produit_id', 'entendu']}}, nom: {type: 'STRING', description: 'seulement pour un objet hors catalogue'}, nombre: {type: 'INTEGER', description: 'nombre de plateaux identiques, 1 par défaut'}, numero_plateau: NB, duree_minutes: {type: 'INTEGER', description: "durée d'un plateau en minutes, dite par la personne (13 heures : 780). Ne jamais l'inventer"}, couleurs: {type: 'ARRAY', items: TX, description: "couleurs dites. Ne jamais les inventer"}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, sans_swap: {type: 'BOOLEAN', description: 'true si la personne dit aucun swap'}, imprimante: {type: 'STRING', description: "nom de l'imprimante dit par la personne"}, heure_depart: {type: 'STRING', description: 'HH:MM, seulement si elle est dite'}, date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}, note: TX, entendu: TX}, required: ['entendu']}}}, ['plateaux']),
+  outil('corriger_impression', "Corrige une impression déjà dans le planning. Remplir seulement ce qui change. couleurs et swaps remplacent toute la liste.", {nom: TX, date: TX, debut_actuel: {type: 'STRING', description: 'HH:MM, départ actuel, pour distinguer deux impressions du même nom'}, duree_minutes: NB, couleurs: {type: 'ARRAY', items: TX}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, imprimante: TX, heure_depart: {type: 'STRING', description: 'HH:MM'}, note: TX}, ['nom']),
+  outil('annuler_planification', "Retire du planning les derniers plateaux ajoutés par Jarvis."),
   outil('lire_stock', "Lit le stock et le prix d'un produit.", {produit_id: NB}, ['produit_id']),
 ];
 function consignes() {
@@ -27528,11 +27679,18 @@ Règles :
 - Certains noms existent dans plusieurs catégories (ex. RENARD). Si la catégorie est dite ou évidente, prends le bon numéro avec choix_confirme à true ; sinon demande laquelle.
 - À la caisse, une catégorie sans nom de modèle (« lampe 15 », « deux flexibles à 8 », « un minimau ») : appelle vente_rapide, jamais ajouter_lignes, et ne demande pas le modèle. Si aucun prix n'est dit et que la catégorie en a plusieurs, demande seulement « à combien ? ». « 3 minimaux » : quantite 3. « Un pack de minimaux » : pack_minimaux true.
 - Si le modèle demandé n'existe pas dans la catégorie dite (ex. « lampe renard »), ne prends jamais un autre produit à la place : dis qu'il n'existe pas, et propose ce qui s'en rapproche. N'ajoute rien avant la réponse.
-- « Crée-moi un pack figurine à 50 euros », « article libre bougeoir à 12 » : appelle article_libre. Seulement si la personne demande de créer un article ou dit « article libre » ; il n'est pas ajouté au catalogue. S'il manque le prix, demande-le.
+- « Crée-moi un pack figurine à 50 euros », « article libre bougeoir à 12 » : appelle article_libre. Seulement si la personne demande de créer un article ou dit « article libre » ; « 5 figurines à 15 euros » n'en est pas un, c'est vente_rapide avec quantite 5 ; il n'est pas ajouté au catalogue. S'il manque le prix, demande-le.
 - Si l'écoute hésite entre deux produits, demande lequel. N'invente jamais un produit : utilise seulement les numéros du catalogue.
 - Un prix à changer ou un article offert : corriger_ligne.
-- Tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré.
+- Pages : ouvrir_page puis defiler. « Descends jusqu'à novembre » : defiler avec texte novembre. Tu ne vois pas l'écran : ne donne jamais un montant, un chiffre d'affaires ou une cotisation, dis que c'est affiché.
+- Impressions : « mets un plateau de mini tortue et un plateau de mini renard et cochon dans mon planning » : planifier_impressions avec deux plateaux, le second ayant deux produits. Appelle l'outil même s'il manque la durée, la couleur ou l'imprimante : il dit ce qu'il faut demander. Pour un HueForge (parfois entendu « UForge »), il faut aussi les couleurs et les swaps : la personne peut les dicter un par un, garde-les et renvoie toujours la liste complète. Si le produit n'est pas au catalogue, dis-le et propose de le planifier quand même : utilise alors nom (ex. « HUEFORGE DRACOFEU ») sans produits. Demande tout en une seule question courte, puis rappelle l'outil avec tout. Après réussite, dis l'imprimante et l'heure de départ. En cas d'erreur : annuler_planification. Tu ne démarres jamais une imprimante.
+- « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas.
+- Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
+Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
+Pages (clé : nom) : ${PAGES().map(([k, n]) => k + ' : ' + n).join(' ; ')}
+Imprimantes : ${planPrintersVisible().map(p => p.nom + (p.type === 'mono' ? ' (une couleur)' : '')).join(', ')}
+Couleurs de filament : ${palette().map(c => c.name).join(', ')}
 État de l'écran au départ : ${JSON.stringify(resume())}
 Ventes rapides (catégorie : prix possibles) :
 ${[...rapides()].map(([c, x]) => c + ' : ' + x.join(', ')).join('\n')}
@@ -27545,14 +27703,25 @@ function configuration() {
     generationConfig: {responseModalities: ['AUDIO'], speechConfig: {languageCode: 'fr-FR'}},
     systemInstruction: {parts: [{text: consignes()}]},
     tools: [{functionDeclarations: OUTILS}],
-    inputAudioTranscription: {customVocabulary: [...new Set(['Jarvis', 'réassort', 'minimau', ...rapides().keys(), ...db.products.map(p => String(p.name || '').trim())])]},
+    inputAudioTranscription: {customVocabulary: [...new Set(['Jarvis', 'réassort', 'minimau', 'Hueforge', 'swap', 'plateau', 'planning', 'URSSAF', ...rapides().keys(), ...db.products.map(p => String(p.name || '').trim())])]},
     outputAudioTranscription: {}}};
 }
 
 /* ---------- Liaison directe ---------- */
 let ws = null, pret = false, libre = false, appui = false, micCtx = null, flux = null, sonCtx = null, suite = 0, sources = new Set(), dernier = 0, minuteur = null, ditP = {}, ecranChange = false, session = 0;
 const envoyer = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-function etat(t, err) { const e = $('etat'); if (e) { e.textContent = t; e.className = err ? 'ko' : ''; } }
+function etat(t, err) { const e = $('etat'); if (e) { e.textContent = t; e.className = err ? 'ko' : ''; } barre(); }
+// Petite barre toujours visible quand le micro reste ouvert sur une autre page.
+function barre() {
+  let b = document.getElementById('jl-barre'); const oui = !!(ws || flux) && !$('etat');
+  if (!oui) { b?.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'jl-barre'; b.innerHTML = '<b role="status"></b><button data-b="parler">Appuie et parle</button><button data-b="retour">Jarvis</button><button data-b="stop">Couper</button>'; document.body.append(b);
+    b.querySelector('[data-b=stop]').onclick = arreter; b.querySelector('[data-b=retour]').onclick = () => navigate('jarvisDirect');
+    const p = b.querySelector('[data-b=parler]'); p.onpointerdown = e => { try { p.setPointerCapture(e.pointerId); } catch (_) {} parler(true); }; p.onpointerup = p.onpointercancel = () => parler(false); p.oncontextmenu = e => e.preventDefault();
+  }
+  b.querySelector('b').textContent = !pret ? 'Connexion…' : libre || appui ? "Jarvis t'écoute" : 'Jarvis est prêt'; b.querySelector('[data-b=parler]').hidden = libre; b.querySelector('[data-b=parler]').classList.toggle('actif', appui);
+}
 function transcrire(qui, t) {
   if (!$('dit')) return;
   if (!ditP[qui]) { ditP[qui] = document.createElement('p'); ditP[qui].textContent = (qui === 'moi' ? 'Toi : ' : 'Jarvis : '); $('dit').append(ditP[qui]); while ($('dit').children.length > 12) $('dit').firstChild.remove(); }
@@ -27587,7 +27756,7 @@ function jouer(data) {
 function silence() { sources.forEach(s => { try { s.stop(); } catch (_) {} }); sources.clear(); suite = 0; }
 
 function recevoir(m) {
-  if (m.setupComplete) { pret = true; dernier = Date.now(); $('parler').disabled = false; etat(libre ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); }
+  if (m.setupComplete) { pret = true; dernier = Date.now(); if ($('parler')) $('parler').disabled = false; etat(libre ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); }
   if (m.toolCall) {
     dernier = Date.now();
     const functionResponses = (m.toolCall.functionCalls || []).map(f => { let r; try { r = executer(f.name, f.args); } catch (_) { r = {ok: false, erreur: 'demande illisible'}; } return {id: f.id, name: f.name, response: r}; });
@@ -27629,13 +27798,13 @@ function arreter() {
   if (s) s.close(1000); flux?.getTracks().forEach(t => t.stop()); flux = null;
   if (micCtx) micCtx.close(); if (sonCtx) sonCtx.close(); micCtx = sonCtx = null;
   if (window.JarvisMicrophoneArbiter7 && JarvisMicrophoneArbiter7.getState().owner === PROPRIO) JarvisMicrophoneArbiter7.release(PROPRIO);
-  if (!$('etat')) return;
+  suivre = false; barre(); if (!$('etat')) return;
   $('connecter').disabled = false; $('stop').disabled = true; $('parler').disabled = true; $('parler').classList.remove('actif'); $('parler').textContent = 'Reste appuyé et parle'; etat('Jarvis est arrêté');
 }
 function montrerCle(oui) { $('bloc-cle').hidden = !oui; $('changer').hidden = oui; }
 function signalerEcran() { if (ecranChange) { ecranChange = false; envoyer({clientContent: {turns: [{role: 'user', parts: [{text: "[Écran modifié à la main, ne réponds pas] " + JSON.stringify(resume())}]}], turnComplete: false}}); } }
 function parler(oui) {
-  if (libre || !pret || appui === oui) return; appui = oui; $('parler').classList.toggle('actif', oui); $('parler').textContent = oui ? 'Je t\'écoute…' : 'Reste appuyé et parle';
+  if (libre || !pret || appui === oui) return; appui = oui; barre(); if ($('parler')) { $('parler').classList.toggle('actif', oui); $('parler').textContent = oui ? 'Je t\'écoute…' : 'Reste appuyé et parle'; }
   if (oui) { silence(); signalerEcran(); } else envoyer({realtimeInput: {audioStreamEnd: true}});
 }
 function choisir(l) { if (appui) parler(false); if (libre && !l) envoyer({realtimeInput: {audioStreamEnd: true}}); libre = l; $('libre').className = l ? 'on' : ''; $('ptt').className = l ? '' : 'on'; $('parler').hidden = l; if (pret) { dernier = Date.now(); etat(l ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); } }
@@ -27663,7 +27832,7 @@ function page(el, actions) {
   if (el.querySelector('#jl')) {   // synchro en arrière-plan : on ne coupe ni la conversation ni une saisie
     const a = document.activeElement; if (!(a && a.tagName === 'INPUT' && a.closest('#jl-ecran'))) afficher(); return;
   }
-  if (actions) actions.innerHTML = ''; el.innerHTML = PAGE; ditP = {};
+  if (actions) actions.innerHTML = ''; el.innerHTML = PAGE; ditP = {}; suivre = false; barre();
   montrerCle(!lireLocal(CLE));
   $('changer').onclick = () => { montrerCle(true); $('cle').focus(); };
   $('connecter').onclick = demarrer; $('stop').onclick = arreter; $('libre').onclick = () => choisir(true); $('ptt').onclick = () => choisir(false);
@@ -27678,7 +27847,7 @@ function page(el, actions) {
   if (ws) { $('connecter').disabled = true; $('stop').disabled = false; $('parler').disabled = !pret; etat(pret ? (libre ? "Jarvis t'écoute" : 'Jarvis est prêt') : 'Connexion…'); }
   afficher();
 }
-window.JarvisDirect = Object.freeze({page, quitter() { if (ws || flux || sonCtx) arreter(); }});
+window.JarvisDirect = Object.freeze({page, quitter() { if (!(ws || flux || sonCtx)) return; if (suivre && !['vocal', 'inventaireVocal'].includes(currentPage)) setTimeout(barre); else arreter(); }});
 })();
 </script>
 
