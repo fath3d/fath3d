@@ -919,7 +919,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.42 ✅ (Jarvis en direct)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.43 ✅ (Jarvis : ventes rapides, article libre)</div>
     </div>
   </nav>
 
@@ -2758,7 +2758,7 @@ function openDetailQuickSale(ticketId) {
 
   // Prendre le premier article rapide non détaillé
   const item = qsItems[0];
-  const produits = db.products.filter(p => p.categorie === item.categorie && p.price === item.price);
+  const produits = db.products.filter(p => p.categorie === item.categorie && p.price === (item._prixCatalogue ?? item.price));
 
   window._qsDetailTicketId = ticketId;
   window._qsDetailItemKey = item._quickSaleKey;
@@ -27249,7 +27249,7 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
 #jl-dit p{margin-top:6px!important}#jl-dit{max-height:180px;overflow:auto}
 </style>
 <script>
-/* ===== JARVIS EN DIRECT (v3.42) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
+/* ===== JARVIS EN DIRECT (v3.43) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
 (function () {
 'use strict';
 const MODELE = 'gemini-live-1';
@@ -27259,16 +27259,45 @@ const ARRET_INACTIF_MS = 5 * 60 * 1000;
 const NOMS = {inventaire: 'Inventaire', reassort: 'Réassort', caisse: 'Caisse'};
 function recap(ls) {   // catégorie écrite une seule fois, puis ses articles
   const g = new Map();
-  for (const l of ls) { const p = l; if (!g.has(p.categorie)) g.set(p.categorie, []); g.get(p.categorie).push((l.qty > 1 ? l.qty + ' ' : '') + String(p.name || '').trim() + (l._offert ? ' (offert)' : '')); }
+  for (const l of ls) { const p = l; if (!g.has(p.categorie)) g.set(p.categorie, []); g.get(p.categorie).push((l.qty > 1 ? l.qty + (l._isQuickSale ? ' × ' : ' ') : '') + String(p.name || '').trim().replace('⚡ ' + p.categorie + ' ', '') + (l._offert ? ' (offert)' : '')); }
   return [...g].map(([c, a]) => c + ' : ' + a.join(', ')).join(' · ');
 }
 const $ = id => document.getElementById('jl-' + id);
 const stockDe = p => Number((p.stocks || {})[cleVente()]) || 0;
 const lireLocal = k => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
 const produit = id => db.products.find(p => p.id === Number(id));
+// Ventes rapides : les cases ⚡ de la caisse (catégorie + prix, sans modèle), plus l'unité et le pack de Minimaux.
+const rapides = () => {
+  const m = new Map();
+  for (const p of db.products) { const n = Number(p.price); if (!p.categorie || !(n > 0)) continue; if (!m.has(p.categorie)) m.set(p.categorie, new Set()); m.get(p.categorie).add(n); }
+  if (m.has('Minimaux')) m.set('Minimaux', new Set([2]));
+  return new Map([...m].map(([c, x]) => [c, [...x].sort((a, b) => a - b)]));
+};
+const idRapide = () => Math.min(0, ...[S.lignes.caisse, ...S.attente.map(t => t.lignes)].flat().map(x => x.id)) - 1;
+function art(l) {   // produit du catalogue, ou vente rapide
+  const r = l.rapide; if (!r) return produit(l.id);
+  if (r.libre) return {id: l.id, name: '🖊️ ' + r.nom, price: r.prix, emoji: '🖊️', categorie: 'Libre'};
+  if (r.pack) return {id: l.id, name: '🎁 PACK 3 MINIMAUX', price: 5, emoji: '🎁', categorie: 'Pack Promo'};
+  if (r.categorie === 'Minimaux') return {id: l.id, name: '🐾 MINIMAU', price: 2, emoji: '🐾', categorie: 'Minimaux'};
+  return {id: l.id, name: `⚡ ${r.categorie} ${r.prix}€`, price: r.prix, emoji: '⚡', categorie: r.categorie};
+}
 const eur = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/* ---------- Le nom entendu correspond-il vraiment au produit choisi ? ---------- */
+const VIDES = new Set('le la les l un une deux trois quatre cinq six sept huit neuf dix de du des d et a au aux en avec pour sans euro euros piece pieces modele'.split(' '));
+const mots = t => norm(t).replace(/\bharry potter\b/g, 'hp').replace(/\bt rex\b/g, 'trex').split(' ').filter(w => w && !VIDES.has(w) && !/^\d+e?$/.test(w)).map(w => w.length > 3 ? w.replace(/[sx]$/, '') : w);
+function ecart(a, b) { let d = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const e = [i]; for (let j = 1; j <= b.length; j++) e[j] = Math.min(d[j] + 1, e[j - 1] + 1, d[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); d = e; } return d[b.length]; }
+const abrege = (a, b) => a.length >= 3 && a !== 'mini' && b.startsWith(a);   // AXO = axolotl
+const proche = (a, b) => a === b || abrege(a, b) || abrege(b, a) || (Math.min(a.length, b.length) >= 5 && ecart(a, b) <= Math.floor(Math.max(a.length, b.length) / 4));
+function correspond(entendu, p) {
+  const h = mots(entendu), nom = mots(p.name), cat = mots(p.categorie);
+  if (!(h.some(w => nom.some(n => proche(w, n))) || (h.length && h.filter(w => !cat.includes(w)).join('') === nom.join('')))) return false;
+  const connus = new Set(db.products.flatMap(x => [...mots(x.name), ...mots(x.categorie)]));   // un mot du catalogue qui n'est pas dans ce produit = autre produit
+  return !h.some(w => w.length > 2 && connus.has(w) && ![...nom, ...cat].some(n => proche(w, n)));
+}
+const voisins = entendu => { const h = mots(entendu), cats = new Set(db.products.flatMap(x => mots(x.categorie))), utiles = h.filter(w => !cats.has(w)); return db.products.filter(p => mots(p.name).some(n => utiles.some(w => proche(w, n)))).slice(0, 8).map(p => ({produit_id: p.id, nom: String(p.name).trim(), categorie: p.categorie, prix: p.price})); };
 
 /* ---------- État ---------- */
 const S = {mode: 'caisse', lignes: {inventaire: [], reassort: [], caisse: []}, paiement: null, attente: [], message: '', avant: null, numTicket: 1};
@@ -27278,21 +27307,28 @@ try {   // reprend la saisie en cours si la page a été rechargée
 } catch (_) {}
 function garder() { try { localStorage.setItem(MEMO, JSON.stringify({mode: S.mode, lignes: S.lignes, paiement: S.paiement, attente: S.attente, numTicket: S.numTicket})); } catch (_) {} }
 // Un produit supprimé du catalogue entre-temps ne doit pas bloquer l'écran.
-function nettoyer() { const ok = l => produit(l.id); for (const k in S.lignes) S.lignes[k] = S.lignes[k].filter(ok); S.attente.forEach(t => { t.lignes = t.lignes.filter(ok); }); S.attente = S.attente.filter(t => t.lignes.length); }
+function nettoyer() { const ok = l => l.rapide || produit(l.id); for (const k in S.lignes) S.lignes[k] = S.lignes[k].filter(ok); S.attente.forEach(t => { t.lignes = t.lignes.filter(ok); }); S.attente = S.attente.filter(t => t.lignes.length); }
 const lignes = () => S.lignes[S.mode];
 
 // Même format de ligne que la caisse : un article offert est à 0 € et ne compte pas dans les promos.
 function articles(ls) {
-  return ls.map(l => {
-    const p = produit(l.id), prix = l.prix ?? (Number(p.price) || 0);
+  return ls.map((l, i) => {
+    const p = art(l), prix = l.prix ?? (Number(p.price) || 0);
     const it = {id: p.id, name: p.name, price: prix, emoji: p.emoji, qty: l.qte, categorie: p.categorie, _jarvis: true};
+    if (l.rapide) {   // mêmes marqueurs que les cases de la caisse : le stock baisse au détaillage
+      it.id = -(Date.now() + i);
+      if (l.rapide.libre) it._isLibre = true;
+      else if (l.rapide.pack) it._isPack = true;
+      else if (l.rapide.categorie === 'Minimaux') it._isMinimauUnite = true;
+      else Object.assign(it, {name: `⚡ ${p.categorie} ${prix}€`, _isQuickSale: true, _quickSaleKey: `_qs_${p.categorie}_${l.rapide.prix}`, _quickSaleDetailed: false, _prixCatalogue: l.rapide.prix});
+    }
     if (l.offert) { it._offert = true; it.price = 0; }
     return it;
   });
 }
 const panier = (ls = S.lignes.caisse) => computeCartPromos(articles(ls));
 function resume() {
-  const ls = lignes().map(l => { const p = produit(l.id); return {produit_id: p.id, nom: p.name, quantite: l.qte, ...(S.mode === 'caisse' ? {prix: l.offert ? 0 : (l.prix ?? p.price)} : {stock_actuel: stockDe(p)})}; });
+  const ls = lignes().map(l => { const p = art(l); return {produit_id: p.id, nom: p.name, quantite: l.qte, ...(S.mode === 'caisse' ? {prix: l.offert ? 0 : (l.prix ?? p.price)} : {stock_actuel: stockDe(p)})}; });
   const r = {ok: true, mode: S.mode, lignes: ls};
   if (S.mode === 'caisse') { const c = panier(); r.total_a_payer = c.cartTotal; r.remise_promos = c.totalDiscount; r.paiement = S.paiement || 'à demander'; }
   return r;
@@ -27312,6 +27348,7 @@ const ACTIONS = {
       const p = produit(r.produit_id), q = entier(r.quantite, S.mode === 'inventaire' ? 0 : 1);
       if (!p) { refus.push({entendu: r.entendu, raison: 'produit introuvable, demander de répéter'}); continue; }
       if (q === null) { refus.push({entendu: r.entendu, raison: 'quantité invalide'}); continue; }
+      if (!r.nom_confirme && !correspond(r.entendu, p)) { refus.push({entendu: r.entendu, raison: "ce nom ne correspond pas à « " + String(p.name).trim() + " » (" + p.categorie + "). Rien n'a été ajouté. Dire que ce produit n'existe pas et proposer un produit proche, ou une vente rapide si seule une catégorie est dite. Ne renvoyer avec nom_confirme que si la personne a dit oui.", produits_proches: voisins(r.entendu)}); continue; }
       const jumeaux = db.products.filter(x => norm(x.name) === norm(p.name));
       if (jumeaux.length > 1 && !r.choix_confirme) { refus.push({entendu: r.entendu, raison: 'plusieurs produits portent ce nom, demander lequel puis renvoyer avec choix_confirme', choix: jumeaux.map(x => ({produit_id: x.id, categorie: x.categorie, prix: x.price}))}); continue; }
       const l = lignes().find(x => x.id === p.id && !x.offert);
@@ -27319,6 +27356,28 @@ const ACTIONS = {
       else lignes().push({id: p.id, qte: q, entendu: r.entendu, vu: false});
     }
     const res = resume(); if (refus.length) { res.refus = refus; res.ok = refus.length < recu.length; } return res;
+  },
+  vente_rapide({ventes}) {
+    S.mode = 'caisse'; const refus = [], cats = rapides();
+    for (const r of Array.isArray(ventes) ? ventes : []) {
+      const q = entier(r.quantite ?? 1, 1), c = [...cats.keys()].find(k => norm(k) === norm(r.categorie)), pack = !!r.pack_minimaux;
+      if (q === null) { refus.push({entendu: r.entendu, raison: 'quantité invalide'}); continue; }
+      if (!pack && !c) { refus.push({entendu: r.entendu, raison: 'catégorie inconnue', categories: [...cats.keys()]}); continue; }
+      const prix = pack ? 5 : r.prix === undefined && cats.get(c).length === 1 ? cats.get(c)[0] : Number(r.prix);
+      if (!pack && !cats.get(c).includes(prix)) { refus.push({entendu: r.entendu, raison: r.prix === undefined ? 'demander le prix' : "ce prix n'existe pas dans cette catégorie, demander lequel", categorie: c, prix_possibles: cats.get(c)}); continue; }
+      const rapide = pack ? {categorie: 'Minimaux', prix: 5, pack: true} : {categorie: c, prix};
+      const l = lignes().find(x => x.rapide && !x.offert && x.prix === undefined && x.rapide.categorie === rapide.categorie && x.rapide.prix === prix && !!x.rapide.pack === pack);
+      if (l) { l.qte = Math.min(999, l.qte + q); l.entendu = r.entendu; }
+      else lignes().push({id: idRapide(), rapide, qte: q, entendu: r.entendu, vu: false});
+    }
+    const res = resume(); if (refus.length) { res.refus = refus; res.ok = refus.length < ventes.length; } return res;
+  },
+  article_libre({nom, prix, quantite, entendu}) {   // comme « Article libre » de la caisse : hors catalogue, aucun stock ne bouge
+    const n = String(nom || '').trim().slice(0, 60).toUpperCase(), x = Number(prix), q = entier(quantite ?? 1, 1);
+    if (!n) return {ok: false, erreur: "demander le nom de l'article"};
+    if (prix === undefined || !(x > 0 && x < 10000)) return {ok: false, erreur: 'demander le prix'};
+    if (q === null) return {ok: false, erreur: 'quantité invalide'};
+    S.mode = 'caisse'; lignes().push({id: idRapide(), rapide: {libre: true, nom: n, prix: x}, qte: q, entendu, vu: false}); return resume();
   },
   corriger_ligne({produit_id, quantite, prix, offert}) {
     const l = [...lignes()].reverse().find(x => x.id === Number(produit_id));
@@ -27408,7 +27467,7 @@ function afficher() {
   let h = `<h2>${NOMS[S.mode]}</h2><p class="note">${aide}</p>`;
   if (S.message) h += `<p class="bon" style="margin-top:8px">${esc(S.message)}</p>`;
   h += '<div style="margin:10px 0">' + (lignes().map((l, i) => {
-    const p = produit(l.id);
+    const p = art(l);
     const info = caisse ? (l.offert ? 'Offert' : eur(l.prix ?? p.price) + ' pièce') : S.mode === 'inventaire' ? `Stock ${stockDe(p)} → ${l.qte}` : `Stock ${stockDe(p)} → ${stockDe(p) + l.qte}`;
     return `<div class="ligne"><div class="nom"><b>${esc(p.name)}</b><small>${esc(p.categorie)} · ${info}${l.entendu ? ' · entendu : « ' + esc(l.entendu) + ' »' : ''}</small></div>
       <button data-jl="moins" data-i="${i}" aria-label="Un de moins">−</button><input class="qte" type="number" min="0" data-jl="qte" data-i="${i}" value="${l.qte}" aria-label="Quantité"><button data-jl="plus" data-i="${i}" aria-label="Un de plus">+</button>
@@ -27449,7 +27508,9 @@ const MODE = {type: 'STRING', enum: Object.keys(NOMS)};
 const outil = (name, description, properties, required = []) => ({name, description, behavior: 'BLOCKING', ...(properties ? {parameters: {type: 'OBJECT', properties, required}} : {})});
 const OUTILS = [
   outil('changer_mode', "Change l'écran : inventaire, reassort ou caisse.", {mode: MODE}, ['mode']),
-  outil('ajouter_lignes', "Affiche les produits dictés. Inventaire : quantité totale comptée. Réassort : quantité à ajouter. Caisse : articles vendus. L'appeler dès qu'un ou plusieurs produits sont dits.", {mode: MODE, lignes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {produit_id: NB, quantite: NB, entendu: {type: 'STRING', description: 'mots exacts entendus'}, choix_confirme: {type: 'BOOLEAN', description: "true si la catégorie a été dite ou est évidente dans la phrase (ex. « marque-page renard »)"}}, required: ['produit_id', 'quantite', 'entendu']}}}, ['mode', 'lignes']),
+  outil('ajouter_lignes', "Affiche les produits dictés. Inventaire : quantité totale comptée. Réassort : quantité à ajouter. Caisse : articles vendus. L'appeler dès qu'un ou plusieurs produits sont dits.", {mode: MODE, lignes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {produit_id: NB, quantite: NB, entendu: {type: 'STRING', description: "nom du produit exactement comme il a été dit, avec la catégorie si elle est dite, sans le corriger ni le remplacer par un nom du catalogue"}, nom_confirme: {type: 'BOOLEAN', description: 'true seulement si un refus a eu lieu et que la personne a ensuite confirmé ce produit'}, choix_confirme: {type: 'BOOLEAN', description: "true si la catégorie a été dite ou est évidente dans la phrase (ex. « marque-page renard »)"}}, required: ['produit_id', 'quantite', 'entendu']}}}, ['mode', 'lignes']),
+  outil('vente_rapide', "Caisse seulement : vente sans modèle précis, par catégorie et prix (« une figurine à 15 », « lampe 15 », « un minimau », « un pack de 3 minimaux »).", {ventes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {categorie: {type: 'STRING', description: 'nom exact de la catégorie dans la liste des ventes rapides'}, prix: {type: 'NUMBER', description: 'prix pièce dit ; ne pas remplir si aucun prix n\'est dit'}, quantite: NB, pack_minimaux: {type: 'BOOLEAN', description: 'true pour le pack de 3 minimaux à 5 € ; quantite = nombre de packs'}, entendu: TX}, required: ['categorie', 'quantite', 'entendu']}}}, ['ventes']),
+  outil('article_libre', "Caisse seulement : ajoute au ticket un article hors catalogue, avec un nom et un prix donnés par la personne (« crée-moi un pack figurine à 50 euros »).", {nom: TX, prix: {type: 'NUMBER', description: 'prix pièce dit par la personne, jamais inventé'}, quantite: NB, entendu: TX}, ['nom', 'entendu']),
   outil('corriger_ligne', 'Corrige une ligne déjà affichée : quantité, prix pièce ou article offert.', {produit_id: NB, quantite: NB, prix: {type: 'NUMBER'}, offert: {type: 'BOOLEAN'}}, ['produit_id']),
   outil('retirer_ligne', 'Retire une ligne affichée.', {produit_id: NB}, ['produit_id']),
   outil('choisir_paiement', "Note le paiement. N'encaisse pas.", {paiement: {type: 'STRING', enum: ['especes', 'carte']}}, ['paiement']),
@@ -27465,11 +27526,17 @@ Règles :
 - À l'inventaire et au réassort, après un ajout réussi, dis seulement « noté ». Ne relis pas les lignes : l'écran les montre.
 - À la caisse, donne le total calculé par l'outil, puis demande « espèces ou carte ? » quand la vente semble finie. Ne calcule jamais un prix, une promo ou un total toi-même.
 - Certains noms existent dans plusieurs catégories (ex. RENARD). Si la catégorie est dite ou évidente, prends le bon numéro avec choix_confirme à true ; sinon demande laquelle.
+- À la caisse, une catégorie sans nom de modèle (« lampe 15 », « deux flexibles à 8 », « un minimau ») : appelle vente_rapide, jamais ajouter_lignes, et ne demande pas le modèle. Si aucun prix n'est dit et que la catégorie en a plusieurs, demande seulement « à combien ? ». « 3 minimaux » : quantite 3. « Un pack de minimaux » : pack_minimaux true.
+- Si le modèle demandé n'existe pas dans la catégorie dite (ex. « lampe renard »), ne prends jamais un autre produit à la place : dis qu'il n'existe pas, et propose ce qui s'en rapproche. N'ajoute rien avant la réponse.
+- « Crée-moi un pack figurine à 50 euros », « article libre bougeoir à 12 » : appelle article_libre. Seulement si la personne demande de créer un article ou dit « article libre » ; il n'est pas ajouté au catalogue. S'il manque le prix, demande-le.
 - Si l'écoute hésite entre deux produits, demande lequel. N'invente jamais un produit : utilise seulement les numéros du catalogue.
 - Un prix à changer ou un article offert : corriger_ligne.
 - Tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 État de l'écran au départ : ${JSON.stringify(resume())}
+Ventes rapides (catégorie : prix possibles) :
+${[...rapides()].map(([c, x]) => c + ' : ' + x.join(', ')).join('\n')}
+Pack de 3 minimaux : 5
 Catalogue (numéro|nom|catégorie|prix) :
 ${db.products.map(p => [p.id, String(p.name || '').trim(), p.categorie, p.price].join('|')).join('\n')}`;
 }
@@ -27478,7 +27545,7 @@ function configuration() {
     generationConfig: {responseModalities: ['AUDIO'], speechConfig: {languageCode: 'fr-FR'}},
     systemInstruction: {parts: [{text: consignes()}]},
     tools: [{functionDeclarations: OUTILS}],
-    inputAudioTranscription: {customVocabulary: [...new Set(['Jarvis', 'réassort', ...db.products.map(p => String(p.name || '').trim())])]},
+    inputAudioTranscription: {customVocabulary: [...new Set(['Jarvis', 'réassort', 'minimau', ...rapides().keys(), ...db.products.map(p => String(p.name || '').trim())])]},
     outputAudioTranscription: {}}};
 }
 
