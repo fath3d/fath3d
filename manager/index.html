@@ -674,6 +674,16 @@ body:not(.solaire) :is(.stat-accent,.stat-green,.stat-purple,.stat-warn,
   [style*="border-left:3px"],[style*="border-left: 3px"],[style*="border-left:4px"],[style*="border-left: 4px"],
   [style*="border-top:3px"],[style*="border-top: 3px"]){border:1px solid var(--border) !important;}
 body:not(.solaire) .mobile-nav-item.active{border-left-color:transparent;}
+/* Encadrés des blocs en jaune (celui du logo) ; tout ce qui est à l'intérieur d'un bloc reste gris. */
+body:not(.solaire) :is(.card,.stat,.modal){border:1px solid #ffe500 !important;}
+body:not(.solaire) div[style*="border:1px solid var(--border)"]:not(.card *,.stat *,.modal *),
+body:not(.solaire) div[style*="border: 1px solid var(--border)"]:not(.card *,.stat *,.modal *),
+body:not(.solaire) div[style*="border:2px solid var(--border)"]:not(.card *,.stat *,.modal *){border-color:#ffe500 !important;}
+body:not(.solaire) :is(.stat-accent,.stat-green,.stat-purple,.stat-warn,[style*="border-left:3px"],[style*="border-left: 3px"],[style*="border-left:4px"],[style*="border-left: 4px"],[style*="border-top:3px"],[style*="border-top: 3px"]):not(.card *,.stat *,.modal *){border-color:#ffe500 !important;}
+body:not(.solaire) .sidebar{border-right-color:#ffe500;}
+body:not(.solaire) .topbar{border-bottom-color:#ffe500;}
+body:not(.solaire) .sidebar .logo{border-bottom-color:#ffe500 !important;}
+body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
 </style>
 </head>
 <body>
@@ -908,7 +918,7 @@ body:not(.solaire) .mobile-nav-item.active{border-left-color:transparent;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.40 ✅ (design noir pur)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.41 ✅ (noir et jaune)</div>
     </div>
   </nav>
 
