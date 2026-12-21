@@ -898,7 +898,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.38 ✅ (stock unique, fusion sur bouton)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.39 ✅ (crayon marchés, recettes espèces + CB, favoris gardés)</div>
     </div>
   </nav>
 
@@ -1645,17 +1645,36 @@ function getNavOrder() {
 }
 function saveNavOrder(order) { localStorage.setItem('fath3d_nav', JSON.stringify(order)); }
 
-function getNavFavorites() {
-  try {
-    const r = localStorage.getItem('fath3d_nav_favorites');
-    if(r) return JSON.parse(r);
-  } catch(e){}
-  return [];
+// Favoris : chaque type d'appareil a les siens. Ils sont rangés dans les données synchronisées (db.navFavoris),
+// donc ils reviennent après un vidage du cache ; localStorage sert de copie avant la première synchro.
+function typeAppareil(){
+  if(!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return 'ordinateur';
+  return Math.min(screen.width, screen.height) < 600 ? 'telephone' : 'tablette';
 }
-function saveNavFavorites(favs) { localStorage.setItem('fath3d_nav_favorites', JSON.stringify(favs)); }
+function favorisLocaux(){
+  try { const r = localStorage.getItem('fath3d_nav_favorites'); const l = r ? JSON.parse(r) : []; return Array.isArray(l) ? l : []; } catch(e){ return []; }
+}
+function getNavFavorites() {
+  const enBase = db && db.navFavoris && db.navFavoris[typeAppareil()];
+  return Array.isArray(enBase) ? enBase : favorisLocaux();
+}
+function saveNavFavorites(favs) {
+  localStorage.setItem('fath3d_nav_favorites', JSON.stringify(favs));
+  if(!db.navFavoris) db.navFavoris = {};
+  db.navFavoris[typeAppareil()] = favs;
+  saveData();
+}
+// Première fois : reprend les favoris déjà cochés sur cet appareil
+function reprendreFavorisLocaux(){
+  const t = typeAppareil(), locaux = favorisLocaux();
+  if(!db || (db.navFavoris && Array.isArray(db.navFavoris[t])) || !locaux.length) return false;
+  if(!db.navFavoris) db.navFavoris = {};
+  db.navFavoris[t] = locaux.slice();
+  return true;
+}
 function toggleNavFavorite(page, event) {
   if(event) { event.stopPropagation(); }
-  let favs = getNavFavorites();
+  let favs = getNavFavorites().slice();
   if(favs.includes(page)) {
     favs = favs.filter(p => p !== page);
   } else {
@@ -1681,9 +1700,9 @@ function buildNav() {
   // SECTION FAVORIS en tête (si au moins un favori)
   if(favorites.length > 0) {
     html += `<div class="nav-section open" style="color:var(--accent);">⭐ Favoris</div>`;
-    favorites.forEach(favPage => {
-      const item = DEFAULT_NAV.find(n => n.page === favPage);
-      if(!item) return;
+    const nomFavori = it => (it.page==='stocks' && stockUnique()) ? 'Stock' : it.label;
+    favorites.map(favPage => DEFAULT_NAV.find(n => n.page === favPage)).filter(Boolean)
+      .sort((x,y) => nomFavori(x).localeCompare(nomFavori(y), 'fr')).forEach(item => {
       html += `<div class="nav-item" data-page="${item.page}" onclick="navigate('${item.page}')">
         <span class="icon">${item.icon}</span> ${item.label}
         <span onclick="toggleNavFavorite('${item.page}',event)" style="margin-left:auto;font-size:13px;cursor:pointer;color:var(--accent);" title="Retirer des favoris">★</span>
@@ -12178,6 +12197,13 @@ function renderRecettes(el, actions) {
 }
 
 // ===================== RECETTES MANUELLES =====================
+const RECETTE_CATEGORIES = ['Marché','Commande client','Site internet','Boutique','Association','Professionnel','Autre'];
+const RECETTE_PAIEMENTS = [['ESP','Espèces'],['CB','CB'],['VRT','Virement'],['CHQ','Chèque']];
+function optionsCategorieRecette(choix){
+  const liste = (!choix || RECETTE_CATEGORIES.includes(choix)) ? RECETTE_CATEGORIES : [...RECETTE_CATEGORIES, choix];   // une ancienne valeur reste telle quelle
+  return liste.map(c=>`<option value="${c}" ${c===choix?'selected':''}>${c}</option>`).join('');
+}
+
 function openAddRecetteManuelle() {
   const today = todayISO();
   openModal(`
@@ -12185,25 +12211,15 @@ function openAddRecetteManuelle() {
     <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">À utiliser pour saisir vos ventes marché ou toute recette que vous voulez déclarer.</div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="r-date" value="${today}"></div>
-      <div class="form-group"><label class="form-label">Paiement</label>
-        <select class="form-select" id="r-payment">
-          <option value="ESP">Espèces</option>
-          <option value="CB">Carte bancaire</option>
-          <option value="VRT">Virement</option>
-          <option value="CHQ">Chèque</option>
-        </select>
-      </div>
+      <div class="form-group"><label class="form-label">Catégorie</label><select class="form-select" id="r-source">${optionsCategorieRecette('Marché')}</select></div>
     </div>
-    <div class="form-group"><label class="form-label">Source / Client</label><input class="form-input" id="r-client" placeholder="Ex: Marché Villaverdé"></div>
+    <div class="form-group"><label class="form-label">Source / Client</label><input class="form-input" id="r-client" placeholder="Ex: Marché Villaverdé, Mairie Jurieux"></div>
     <div class="form-group"><label class="form-label">Désignation</label><input class="form-input" id="r-designation" value="Ventes produits divers"></div>
-    <div class="grid-2">
-      <div class="form-group"><label class="form-label">Catégorie</label>
-        <select class="form-select" id="r-source">
-          <option value="Marché">Marché</option>
-          <option value="Autre">Autre</option>
-        </select>
-      </div>
-      <div class="form-group"><label class="form-label">Montant (€)</label><input type="number" class="form-input" id="r-total" value="0" min="0" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Montants (€) — remplis seulement ce que tu as encaissé</label>
+      ${RECETTE_PAIEMENTS.map(([k,l])=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span style="width:90px;font-weight:700;">${l}</span>
+        <input type="number" inputmode="decimal" class="form-input" id="r-mt-${k}" placeholder="0" min="0" step="0.01" style="flex:1;">
+      </div>`).join('')}
     </div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
@@ -12213,20 +12229,19 @@ function openAddRecetteManuelle() {
 }
 
 function doAddRecetteManuelle() {
-  const total = +document.getElementById('r-total').value;
-  if(total <= 0) { showToast('Montant invalide !', false); return; }
+  const montants = RECETTE_PAIEMENTS.map(([k])=>[k, +String(document.getElementById('r-mt-'+k).value||0).replace(',','.')]);
+  if(montants.some(([,v])=>!(v>=0)) || !montants.some(([,v])=>v>0)) { showToast('Montant invalide !', false); return; }
   if(!db.recettesManuelles) db.recettesManuelles = [];
   if(!db.nextRecetteId) db.nextRecetteId = 1;
-  db.recettesManuelles.push({
-    id: db.nextRecetteId++,
+  const commun = {
     date: document.getElementById('r-date').value,
     client: document.getElementById('r-client').value.trim() || '—',
     designation: document.getElementById('r-designation').value.trim() || 'Ventes produits divers',
-    payment: document.getElementById('r-payment').value,
-    source: document.getElementById('r-source').value,
-    total
-  });
-  saveData(); closeModal(); showToast('Recette enregistrée ✅', true); render('recettes');
+    source: document.getElementById('r-source').value
+  };
+  const lignes = montants.filter(([,v])=>v>0);
+  lignes.forEach(([payment,total])=> db.recettesManuelles.push(Object.assign({id: db.nextRecetteId++}, commun, {payment, total})));
+  saveData(); closeModal(); showToast(lignes.length>1 ? lignes.length+' recettes enregistrées ✅' : 'Recette enregistrée ✅', true); render('recettes');
 }
 
 function openEditRecetteManuelle(id) {
@@ -12249,10 +12264,7 @@ function openEditRecetteManuelle(id) {
     <div class="form-group"><label class="form-label">Désignation</label><input class="form-input" id="r-designation" value="${r.designation||''}"></div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Catégorie</label>
-        <select class="form-select" id="r-source">
-          <option value="Marché" ${r.source==='Marché'?'selected':''}>Marché</option>
-          <option value="Autre" ${r.source==='Autre'?'selected':''}>Autre</option>
-        </select>
+        <select class="form-select" id="r-source">${optionsCategorieRecette(r.source)}</select>
       </div>
       <div class="form-group"><label class="form-label">Montant (€)</label><input type="number" class="form-input" id="r-total" value="${r.total}" min="0" step="0.01"></div>
     </div>
@@ -14168,7 +14180,7 @@ function renderMarches(el, actions) {
 
   const renderRow = (m) => `<tr onclick="highlightRow(this)" style="cursor:pointer;${m.statut==='annule'?'opacity:.5;text-decoration:line-through':''}">
     <td style="font-size:12px;white-space:nowrap;font-weight:600;">${formatDateMarche(m.date)}${m.dateFin?` <span style="color:var(--muted);font-weight:400;">→ ${formatDateMarche(m.dateFin)}</span>`:''}</td>
-    <td><strong>${m.ville}</strong>${m.observations ? ` <span title="${m.observations.replace(/"/g,'&quot;').slice(0,120)}${m.observations.length>120?'...':''}" style="font-size:14px;cursor:help;" >📝</span>` : ''}</td>
+    <td style="white-space:nowrap;"><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openEditMarche(${m.id})" title="Modifier" style="margin-right:8px;">✏️</button><strong>${m.ville}</strong>${m.observations ? ` <span title="${m.observations.replace(/"/g,'&quot;').slice(0,120)}${m.observations.length>120?'...':''}" style="font-size:14px;cursor:help;" >📝</span>` : ''}</td>
     <td>${typeBadge(m.type)}</td>
     <td style="font-weight:700;color:${(m.prixPlace||0)===0?'var(--success)':'var(--danger)'};">${(m.prixPlace||0)===0?'GRATUIT':(m.prixPlace||0).toFixed(2)+'€'}</td>
     <td style="color:var(--muted);font-size:12px;">🚗 ${m.distance ? (m.distance.includes('min') ? m.distance : m.distance+' min') : '—'}</td>
@@ -17213,7 +17225,9 @@ const FSync = (function(){
     let ch = 0;
     try { ch += C.normalizeTickets(db); } catch(e){ console.warn(e); }
     try { if(typeof window.fsyncMigrations === 'function' && window.fsyncMigrations()) ch++; } catch(e){ console.warn('[migration]', e); }
+    try { if(reprendreFavorisLocaux()) ch++; } catch(e){ console.warn('[favoris]', e); }
     if(ch) saveData();
+    try { buildNav(); } catch(e){ console.warn(e); }   // favoris reçus d'un autre appareil du même type
   }
   function scheduleRender(){
     const ov = document.getElementById('modal-overlay');
