@@ -572,6 +572,9 @@ if ('serviceWorker' in navigator) {
     .main { margin-left: 0 !important; }
   }
 
+  /* stock unique, téléphone : la colonne Catégorie (déjà filtrable en haut) laisse la place au stock */
+  @media (max-width:760px){ .stk-cat{display:none !important;} .stk-cat + th, .stk-cat + td{padding-left:8px;} }
+
   /* NAVIGATION MOBILE — MÊME STYLE QUE PC */
   .mobile-nav {
     display: none;
@@ -895,7 +898,7 @@ if ('serviceWorker' in navigator) {
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.37 ✅ (nuage de synchro + Jarvis déplaçables sur téléphone)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.38 ✅ (stock unique, fusion sur bouton)</div>
     </div>
   </nav>
 
@@ -1443,8 +1446,83 @@ function loadData() {
 let firebaseDataLoaded = false;
 let pendingSaves = 0;
 
+// ===================== STOCK UNIQUE (fusion maison + marché) =====================
+// db.migrStockUnique passe à true quand on appuie sur « Fusionner » (page Stock). Le stock de chaque produit est
+// alors rangé dans stocks.maison et stocks.marche reste à 0. Tant que ce n'est pas fait, rien ne change dans l'app.
+function stockUnique(){ return !!(db && db.migrStockUnique); }
+function cleVente(){ return stockUnique() ? 'maison' : 'marche'; }
+// Libellés « Stock Maison/Marché » des menus → « Stock » après la fusion
+function renommerMenuStock(){
+  if(!stockUnique()) return;
+  document.querySelectorAll('.sidebar, .mobile-nav').forEach(zone=>{
+    const w=document.createTreeWalker(zone, NodeFilter.SHOW_TEXT); let n;
+    while((n=w.nextNode())) if(n.nodeValue.indexOf('Stock Maison/Marché')>=0) n.nodeValue=n.nodeValue.replace('Stock Maison/Marché','Stock');
+  });
+}
+function replierStockMarche(){
+  if(!stockUnique()) return;
+  (db.products||[]).forEach(p=>{ const st=p && p.stocks; if(st && Number(st.marche)>0){ st.maison=(Number(st.maison)||0)+Number(st.marche); st.marche=0; } });
+}
+const FUSION_BTQ = [['artComplices','🎨 Arts Complices'],['videoGamers','🎮 Video Gamers'],['btvero','💛 Btq de Véro']];
+function totauxAvantFusion(){
+  const t={maison:0,marche:0,artComplices:0,videoGamers:0,btvero:0};
+  (db.products||[]).forEach(p=>Object.keys(t).forEach(k=>{ t[k]+=Number((p.stocks||{})[k])||0; }));
+  return t;
+}
+function ouvrirFusionStock(){
+  if(stockUnique()){ showToast('La fusion est déjà faite', true); return; }
+  const t=totauxAvantFusion();
+  const pill=document.getElementById('fsync-pill');
+  const syncOk=!!(pill && pill.classList.contains('ok'));
+  openModal(`
+    <div class="modal-title">📦 Fusionner en un seul stock</div>
+    <div style="padding:12px;background:var(--bg);border-radius:8px;margin-bottom:12px;font-size:14px;line-height:1.7;">
+      🏠 Maison : <b>${t.maison}</b><br>🏪 Marché : <b>${t.marche}</b><br>📦 <b>Stock : ${t.maison+t.marche}</b>
+    </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-bottom:12px;cursor:pointer;">
+      <input type="checkbox" id="fusion-btq" checked style="margin-top:3px;">
+      <span>Mettre les stocks boutiques à 0 pour les recompter sur place (${FUSION_BTQ.map(b=>b[1]+' : '+t[b[0]]).join(' · ')}). Ils ne sont pas ajoutés au stock.</span>
+    </label>
+    <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:6px;">Avant : ouvre l'app sur tes autres appareils pour qu'ils se synchronisent, puis fusionne sur <b>un seul</b> appareil. Une sauvegarde est téléchargée automatiquement.</div>
+    ${syncOk?'':'<div style="font-size:12px;color:var(--danger);font-weight:800;margin-bottom:6px;">⚠️ Cet appareil n’est pas affiché comme synchronisé. Vérifie la connexion avant de fusionner.</div>'}
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="fusionnerStock()">Sauvegarder et fusionner</button>
+    </div>`);
+}
+async function fusionnerStock(){
+  if(stockUnique()) return;
+  const viderBtq=!!(document.getElementById('fusion-btq')||{}).checked;
+  const t=totauxAvantFusion();
+  if(!confirm('Fusionner maintenant ?\nStock = '+(t.maison+t.marche)+' pièces (maison '+t.maison+' + marché '+t.marche+').'+(viderBtq?'\nStocks boutiques remis à 0.':''))) return;
+  // 1. sauvegarde complète : fichier téléchargé + copie sur l'appareil
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));
+    a.download='FATH3D_avant_fusion_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){ showToast('Sauvegarde impossible : fusion annulée', false); return; }
+  try{ if(window.FSync && FSync.backupNow) await FSync.backupNow('avant fusion du stock', true); }catch(e){}
+  // 2. valeurs d'avant gardées dans les données (liste des boutiques comprise)
+  const avant={date:todayISO(), totaux:t, produits:{}};
+  (db.products||[]).forEach(p=>{
+    const st=p.stocks||(p.stocks={});
+    const v=[st.maison||0, st.marche||0, st.artComplices||0, st.videoGamers||0, st.btvero||0];
+    if(v.some(x=>x)) avant.produits[p.id]=v;
+  });
+  db.stockAvantFusion=avant;
+  // 3. fusion
+  db.migrStockUnique=true;
+  replierStockMarche();
+  if(viderBtq) (db.products||[]).forEach(p=>FUSION_BTQ.forEach(b=>{ if(p.stocks[b[0]]) p.stocks[b[0]]=0; }));
+  logStockChange(0, 'Tous les produits', 'maison', t.maison, t.maison+t.marche, 'Fusion maison + marché');
+  saveData(); closeModal(); showToast('Stock unique : '+(t.maison+t.marche)+' pièces ✅', true);
+  render('stocks');
+}
+
 function saveData() {
   if(window.managerSyncBoutiques)managerSyncBoutiques();
+  replierStockMarche();
   // Étiquette les fiches modifiées (identité + date), puis enregistre ici ; l'envoi au cloud est une FUSION (FSync)
   if(window.FSync) FSync.beforeSave();
   try {
@@ -1637,6 +1715,7 @@ function buildNav() {
   document.querySelectorAll('.nav-item').forEach(el => {
     el.classList.toggle('active', el.dataset.page === currentPage);
   });
+  renommerMenuStock();
 }
 
 function toggleMobileNav() {
@@ -1718,11 +1797,13 @@ function navigate(page, skipHistory) {
   }
   
   currentPage = page;
-  document.getElementById('page-title').textContent = pageTitles[page] || page;
+  document.getElementById('page-title').textContent = (page==='stocks' && stockUnique()) ? 'Stock' : (pageTitles[page] || page);
+  renommerMenuStock();
   updateMobileNav(page);
   document.getElementById('topbar-actions').innerHTML = '';
   closeSidebar();
   buildNav();
+  renommerMenuStock();
   
   // Afficher/cacher le bouton retour
   const backBtn = document.getElementById('back-btn');
@@ -1765,6 +1846,7 @@ function render(page) {
 function renderBase(page) {
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
+  replierStockMarche();
   switch(page) {
     case 'dashboard': renderDashboard(content, actions); break;
     case 'stats': renderStats(content, actions); break;
@@ -2036,9 +2118,10 @@ function renderDashboard(el, actions) {
       ${(() => {
         const seuil = db.stockAlertSeuil || 3;
         // Alerte uniquement sur stock MARCHÉ (selon préférence Pat)
-        const alertsMarche = db.products.filter(p=>(p.stocks.marche||0)<=seuil).sort((a,b)=>(a.stocks.marche||0)-(b.stocks.marche||0));
-        const critique = alertsMarche.filter(p=>(p.stocks.marche||0)===0);
-        const bas = alertsMarche.filter(p=>(p.stocks.marche||0)>0);
+        const cv = cleVente();
+        const alertsMarche = db.products.filter(p=>(p.stocks[cv]||0)<=seuil).sort((a,b)=>(a.stocks[cv]||0)-(b.stocks[cv]||0));
+        const critique = alertsMarche.filter(p=>(p.stocks[cv]||0)===0);
+        const bas = alertsMarche.filter(p=>(p.stocks[cv]||0)>0);
         return `
           ${alertsMarche.length>0?`
             ${critique.length>0?`
@@ -2047,19 +2130,19 @@ function renderDashboard(el, actions) {
                 <div style="font-size:11px;color:var(--muted);margin-top:2px;">À relancer en production ou à retirer du catalogue</div>
               </div>
             `:''}
-            <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">🏪 Stock Marché ≤ ${seuil}</div>
+            <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">${stockUnique()?'📦 Stock':'🏪 Stock Marché'} ≤ ${seuil}</div>
             ${alertsMarche.slice(0,12).map(p=>{
-              const stockM = p.stocks.marche||0;
+              const stockM = p.stocks[cv]||0;
               const stockMaison = p.stocks.maison||0;
               return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:${stockM===0?'rgba(230,48,48,.08)':'rgba(255,176,32,.08)'};border-radius:8px;margin-bottom:5px;border:1px solid ${stockM===0?'rgba(230,48,48,.25)':'rgba(255,176,32,.2)'};">
                 <span style="font-size:14px;">${p.emoji}</span>
                 <div style="flex:1;font-size:12px;font-weight:600;">${p.name}</div>
-                <span class="badge" style="background:rgba(100,160,255,.15);color:#64a0ff;font-size:10px;">Maison: ${stockMaison}</span>
+                ${stockUnique()?'':`<span class="badge" style="background:rgba(100,160,255,.15);color:#64a0ff;font-size:10px;">Maison: ${stockMaison}</span>`}
                 <span class="badge" style="background:${stockM===0?'rgba(230,48,48,.2)':'rgba(255,176,32,.2)'};color:${stockM===0?'var(--danger)':'var(--warn)'};font-weight:700;">${stockM===0?'🔴 RUPTURE':'⚠️ '+stockM}</span>
               </div>`;
             }).join('')}
             ${alertsMarche.length>12?`<div style="text-align:center;font-size:11px;color:var(--muted);padding:6px;">+ ${alertsMarche.length-12} autre${alertsMarche.length-12>1?'s':''} produit${alertsMarche.length-12>1?'s':''} en stock bas...</div>`:''}
-          `:'<div class="empty" style="padding:20px 0;"><div class="empty-icon" style="font-size:28px;">✅</div><div class="empty-text" style="font-size:13px;font-weight:600;color:var(--success);">Tous les stocks Marché sont OK</div></div>'}
+          `:'<div class="empty" style="padding:20px 0;"><div class="empty-icon" style="font-size:28px;">✅</div><div class="empty-text" style="font-size:13px;font-weight:600;color:var(--success);">Tous les stocks sont OK</div></div>'}
         `;
       })()}
     </div>
@@ -2372,7 +2455,7 @@ function renderCaisseMarche(el, actions) {
           </div>
           <div class="pc-grid-cat" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:6px;">
             ${visibleCats.map(c => {
-              const countMarche = db.products.filter(p=>p.categorie===c && (p.stocks.marche||0)>0).length;
+              const countMarche = db.products.filter(p=>p.categorie===c && (p.stocks[cleVente()]||0)>0).length;
               const countTotal = db.products.filter(p=>p.categorie===c).length;
               return `<div onclick="caisseCatFilter='${escapeJs(c)}';renderCaisseMarche(document.getElementById('content'),document.getElementById('topbar-actions'))"
                 style="background:${caisseCatFilter===c?'var(--accent)':'var(--card)'};border:2px solid ${caisseCatFilter===c?'var(--accent)':countMarche===0?'rgba(255,68,68,.25)':'var(--border)'};
@@ -2433,7 +2516,7 @@ function renderCaisseMarche(el, actions) {
               if(prixDist.length <= 1 && filteredProds.length <= 3) return ''; // pas utile si 1 seul prix et peu de produits
               return prixDist.map(prix => {
                 const nbProduits = filteredProds.filter(p => p.price === prix).length;
-                const stockTotal = filteredProds.filter(p => p.price === prix).reduce((s,p) => s + (p.stocks.marche||0), 0);
+                const stockTotal = filteredProds.filter(p => p.price === prix).reduce((s,p) => s + (p.stocks[cleVente()]||0), 0);
                 return `<div onclick="addQuickSale('${caisseCatFilter.replace(/'/g,"\\'")}',${prix})"
                   style="background:linear-gradient(135deg,rgba(155,89,182,.15),rgba(155,89,182,.05));border:2px solid #9b59b6;
                   border-radius:10px;padding:12px;cursor:pointer;text-align:center;transition:all .15s;"
@@ -2448,8 +2531,8 @@ function renderCaisseMarche(el, actions) {
               }).join('');
             })()}
             ${filteredProds.map(p=>{
-              const stock = (p.stocks||{}).marche||0;
-              const stockMaison = (p.stocks||{}).maison||0;
+              const stock = (p.stocks||{})[cleVente()]||0;
+              const stockMaison = stockUnique() ? 0 : ((p.stocks||{}).maison||0);
               const viaMaison = stock===0 && stockMaison>0;   // réassort physique non saisi : vendable, pris sur la Maison
               const sansStock = stock===0 && stockMaison===0; // stock pas encore créé : vendable quand même, aucun stock ne bouge
               const vendable = true;
@@ -3015,17 +3098,17 @@ function renderSaisieMarche(el, actions) {
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Produit</th><th>Prix</th><th style="text-align:center">Stock marché actuel</th><th style="text-align:center;width:100px;">Qté vendue</th><th style="text-align:right">Sous-total</th></tr></thead>
+            <thead><tr><th>Produit</th><th>Prix</th><th style="text-align:center">${stockUnique()?'Stock actuel':'Stock marché actuel'}</th><th style="text-align:center;width:100px;">Qté vendue</th><th style="text-align:right">Sous-total</th></tr></thead>
             <tbody>
               ${produitsFiltres.map(p => {
                 const qty = saisieMarcheData.ventes[p.id] || 0;
                 const soustotal = qty * p.price;
-                const stockOk = (p.stocks.marche||0) >= qty;
+                const stockOk = (p.stocks[cleVente()]||0) >= qty;
                 return `<tr style="${qty>0?'background:rgba(255,229,0,.05);':''}">
                   <td><strong>${p.emoji} ${p.name}</strong></td>
                   <td>${p.price}€</td>
                   <td style="text-align:center;">
-                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;background:${(p.stocks.marche||0)===0?'rgba(255,68,68,.15)':(p.stocks.marche||0)<3?'rgba(255,229,0,.15)':'rgba(68,204,136,.15)'};color:${(p.stocks.marche||0)===0?'var(--danger)':(p.stocks.marche||0)<3?'var(--accent)':'var(--success)'};font-weight:700;">${p.stocks.marche||0}</span>
+                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;background:${(p.stocks[cleVente()]||0)===0?'rgba(255,68,68,.15)':(p.stocks[cleVente()]||0)<3?'rgba(255,229,0,.15)':'rgba(68,204,136,.15)'};color:${(p.stocks[cleVente()]||0)===0?'var(--danger)':(p.stocks[cleVente()]||0)<3?'var(--accent)':'var(--success)'};font-weight:700;">${p.stocks[cleVente()]||0}</span>
                   </td>
                   <td style="text-align:center;">
                     <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
@@ -3188,7 +3271,7 @@ function validerSaisieMarche() {
   ventesEntries.forEach(([pid, q]) => {
     const p = db.products.find(x => x.id == pid);
     if(!p) return;
-    if((p.stocks.marche||0) < q) stockProblems.push(`${p.name} : ${p.stocks.marche||0} en stock, ${q} demandés`);
+    if((p.stocks[cleVente()]||0) < q) stockProblems.push(`${p.name} : ${p.stocks[cleVente()]||0} en stock, ${q} demandés`);
   });
   if(stockProblems.length > 0) {
     if(!confirm(`⚠️ Stocks insuffisants pour :\n\n${stockProblems.join('\n')}\n\nContinuer quand même ? (le stock passera à 0)`)) return;
@@ -3270,9 +3353,9 @@ function validerSaisieMarche() {
   ventesEntries.forEach(([pid, q]) => {
     const p = db.products.find(x => x.id == pid);
     if(p) {
-      const avant = p.stocks.marche||0;
-      p.stocks.marche = Math.max(0, avant - q);
-      logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, 'Saisie post-marché');
+      const cv = cleVente(), avant = p.stocks[cv]||0;
+      p.stocks[cv] = Math.max(0, avant - q);
+      logStockChange(p.id, p.name, cv, avant, p.stocks[cv], 'Saisie post-marché');
     }
   });
 
@@ -4831,7 +4914,7 @@ function renderDiagnostic(el, actions) {
 
   // A. Stock marché à 0 mais stock maison disponible
   db.products.forEach(p => {
-    if((p.stocks.marche||0) === 0 && (p.stocks.maison||0) >= 3) {
+    if(!stockUnique() && (p.stocks.marche||0) === 0 && (p.stocks.maison||0) >= 3) {
       issues.push({type:'warn', cat:'Audit Stock', msg:`"${p.emoji} ${p.name}" : stock Marché = 0 mais ${p.stocks.maison} en Maison → réapprovisionner ?`, action:`openReassortOne(${p.id})`, actionLabel:'Réassort'});
     }
   });
@@ -5476,9 +5559,9 @@ function sachetProd(kind){
 }
 function sachetMove(p, delta, raison){
   if(!p || !p.stocks || !delta) return;
-  const avant = p.stocks.marche||0;
-  p.stocks.marche = Math.max(0, avant + delta);
-  logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, raison);
+  const cv = cleVente(), avant = p.stocks[cv]||0;
+  p.stocks[cv] = Math.max(0, avant + delta);
+  logStockChange(p.id, p.name, cv, avant, p.stocks[cv], raison);
 }
 // Mention « pris sur stock maison » d'une ligne de ticket (item._prisMaison = nb de pièces prises en Maison)
 function prisMaisonTxt(n, qty){ n=Number(n)||0; if(n<=0) return ''; return n>=(Number(qty)||1) ? ' (pris sur stock maison)' : ` (dont ${n} pris sur stock maison)`; }
@@ -5489,9 +5572,9 @@ function caisseRemettreStock(p, it, raison){
   const qty = Math.max(0, (it.qty||1) - Math.max(0, Number(it._sansStock)||0));   // la part « stock non créé » ne remet rien
   const m = Math.min(Math.max(0, Number(it._prisMaison)||0), qty);
   if(qty - m > 0) {
-    const avant = p.stocks.marche||0;
-    p.stocks.marche = avant + (qty - m);
-    logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, raison);
+    const cv = cleVente(), avant = p.stocks[cv]||0;
+    p.stocks[cv] = avant + (qty - m);
+    logStockChange(p.id, p.name, cv, avant, p.stocks[cv], raison);
   }
   if(m > 0) {
     const avant = p.stocks.maison||0;
@@ -5519,15 +5602,15 @@ function caisseValider() {
     delete item._prisMaison; delete item._sansStock;
     if(p) {
       const st = p.stocks || {};
-      const avant = st.marche||0;
+      const cv = cleVente(), avant = st[cv]||0;
       const surMarche = Math.min(avant, item.qty);
       const reste = item.qty - surMarche;
-      const avantMaison = st.maison||0;
+      const avantMaison = stockUnique() ? 0 : (st.maison||0);   // stock unique : pas de 2e réserve
       const surMaison = Math.min(avantMaison, reste);
       const sansStock = reste - surMaison;   // vendu sans stock : rien n'est déduit
       if(surMarche > 0) {
-        p.stocks.marche = avant - surMarche;
-        logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, 'Vente caisse marché');
+        p.stocks[cv] = avant - surMarche;
+        logStockChange(p.id, p.name, cv, avant, p.stocks[cv], 'Vente caisse marché');
       }
       if(surMaison > 0) {
         p.stocks.maison = avantMaison - surMaison;
@@ -6111,13 +6194,13 @@ function vocalAnswer(question){
     let cat=null;
     cats.forEach(c=>{ if(q.includes(vocalNorm(c))) cat=c; });
     if(cat){
-      const zeros=(db.products||[]).filter(p=>p.categorie===cat && (Number((p.stocks||{}).marche)||0)<=0);
+      const zeros=(db.products||[]).filter(p=>p.categorie===cat && (Number((p.stocks||{})[cleVente()])||0)<=0);
       if(!zeros.length) return "Bonne nouvelle : aucun produit à zéro en "+cat+" sur le stock marché.";
       const noms=zeros.map(p=>p.name).slice(0,15).join(', ');
       return "En "+cat+", "+zeros.length+" produit"+(zeros.length>1?'s sont':' est')+" à zéro sur le marché : "+noms+(zeros.length>15?'…':'')+".";
     }
     // pas de catégorie précisée -> tout
-    const zeros=(db.products||[]).filter(p=>(Number((p.stocks||{}).marche)||0)<=0);
+    const zeros=(db.products||[]).filter(p=>(Number((p.stocks||{})[cleVente()])||0)<=0);
     if(!zeros.length) return "Aucun produit à zéro sur ton stock marché.";
     return zeros.length+" produits sont à zéro sur le marché, toutes catégories confondues. Précise une catégorie pour la liste, par exemple : quels Hueforge sont à zéro ?";
   }
@@ -6134,6 +6217,7 @@ function vocalAnswer(question){
     if(best){
       const sm=Number((best.stocks||{}).marche)||0;
       const smaison=Number((best.stocks||{}).maison)||0;
+      if(stockUnique()) return best.name+" ("+(best.categorie||'')+") : il te reste "+smaison+" en stock.";
       return best.name+" ("+ (best.categorie||'') +") : il te reste "+sm+" en stock marché"+(smaison?(" et "+smaison+" à la maison"):"")+".";
     }
     // combien de ventes du jour ?
@@ -6575,7 +6659,7 @@ function renderResSearchResults() {
     const smr = (p.stocks||{}).marche||0;
     return `<div onclick="pickResProduct(${p.id})" style="padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onmouseover="this.style.background='rgba(155,89,182,.15)'" onmouseout="this.style.background='transparent'">
       <span style="font-size:12px;font-weight:600;">${p.name}</span>
-      <span style="font-size:10px;color:var(--muted);white-space:nowrap;margin-left:8px;">${fmtEur(p.price)} · 🏠${sm} 🏪${smr}</span>
+      <span style="font-size:10px;color:var(--muted);white-space:nowrap;margin-left:8px;">${fmtEur(p.price)} · ${stockUnique()?'📦'+sm:'🏠'+sm+' 🏪'+smr}</span>
     </div>`;
   }).join('');
   box.style.display='block';
@@ -6592,8 +6676,8 @@ function pickResProduct(pid) {
     <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#9b59b6;">${prod.name} — ${fmtEur(prod.price)}</div>
     <div style="display:flex;gap:6px;align-items:center;">
       <select id="res-pick-source" class="form-select" style="flex:1;font-size:12px;">
-        <option value="maison">🏠 Maison (stock: ${sm})</option>
-        <option value="marche" ${sm===0&&smr>0?'selected':''}>🏪 Marché (stock: ${smr})</option>
+        <option value="maison">${stockUnique()?'📦 Stock':'🏠 Maison'} (stock: ${sm})</option>
+        ${stockUnique()?'':`<option value="marche" ${sm===0&&smr>0?'selected':''}>🏪 Marché (stock: ${smr})</option>`}
       </select>
       <input type="number" id="res-pick-qty" value="1" min="1" class="form-input" style="width:55px;text-align:center;">
       <button onclick="confirmResProduct(${pid})" class="btn btn-primary btn-sm" style="background:#9b59b6;border-color:#9b59b6;white-space:nowrap;">+ Ajouter</button>
@@ -7747,9 +7831,9 @@ function doEditTicketLine(ticketId, idx) {
   if(pOld && pOld.stocks) caisseRemettreStock(pOld, old, 'Correction ticket (ancien remis)');
   // 2. Déduire le stock du nouvel article
   if(newProd.stocks) {
-    const avant = newProd.stocks.marche||0;
-    newProd.stocks.marche = Math.max(0, avant - newQty);
-    logStockChange(newProd.id, newProd.name, 'marche', avant, newProd.stocks.marche, 'Correction ticket (nouveau déduit)');
+    const cv = cleVente(), avant = newProd.stocks[cv]||0;
+    newProd.stocks[cv] = Math.max(0, avant - newQty);
+    logStockChange(newProd.id, newProd.name, cv, avant, newProd.stocks[cv], 'Correction ticket (nouveau déduit)');
   }
   // 3. Trace
   const changed = (old.id !== newProdId) ? `${old.name} remplacé par ${newProd.name}` : `${newProd.name} ajusté`;
@@ -7829,8 +7913,12 @@ function renderStocks(el, actions) {
   const valMaison    = filtered.reduce((s,p)=>s+(p.stocks.maison||0)*p.price,0);
   const valMarche    = filtered.reduce((s,p)=>s+(p.stocks.marche||0)*p.price,0);
 
+  if(stockUnique()) actions.querySelectorAll('button').forEach(b=>{ if(/r[ée]assort|retour/i.test(b.textContent)) b.remove(); });
+
   el.innerHTML = `
-    <div class="grid-2" style="margin-bottom:14px;">
+    ${stockUnique()?'':`<div class="card" style="margin-bottom:14px;border:2px solid var(--accent);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;"><div style="font-size:13px;"><b>Un seul stock ?</b> Additionne Maison et Marché en « Stock ». Sauvegarde automatique avant.</div><button class="btn btn-primary" onclick="ouvrirFusionStock()">📦 Fusionner les stocks</button></div>`}
+    ${stockUnique()?`<div class="stat" style="border-left:3px solid var(--success);margin-bottom:14px;"><div class="stat-label">📦 Stock</div><div class="stat-value" style="color:var(--success)">${fmtNum(totalMaison+totalMarche)}</div><div class="stat-sub">${fmtEur(valMaison+valMarche,2)} valeur</div></div>`:''}
+    <div class="grid-2" style="margin-bottom:14px;${stockUnique()?'display:none;':''}">
       <div class="stat" style="border-left:3px solid var(--muted)">
         <div class="stat-label">🏠 Stock Maison</div>
         <div class="stat-value">${fmtNum(totalMaison)}</div>
@@ -7857,17 +7945,18 @@ function renderStocks(el, actions) {
         <table>
           <thead>
             <tr>
-              <th>Catégorie</th>
+              <th class="${stockUnique()?'stk-cat':''}">Catégorie</th>
               <th>Référence</th>
               <th>Prix</th>
-              <th style="text-align:center;color:var(--success)">🏪 Marché</th>
+              ${stockUnique()?'<th style="text-align:center;color:var(--success)">📦 Stock</th><th style="text-align:center;color:var(--muted)">Boutiques</th>':`<th style="text-align:center;color:var(--success)">🏪 Marché</th>
               <th style="text-align:center;color:var(--muted)">🏠 Maison</th>
-              <th style="text-align:center;">TOTAL</th>
+              <th style="text-align:center;">TOTAL</th>`}
               <th></th>
             </tr>
           </thead>
           <tbody id="stocks-tbody">
             ${filtered.map(p => {
+              if(stockUnique()) return stockRowUniqueHTML(p);
               const total = (p.stocks.maison||0)+(p.stocks.marche||0);
               const sb = (v) => `<span style="display:inline-block;min-width:28px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:700;font-size:12px;background:${v===0?'rgba(255,68,68,.1)':v<3?'rgba(255,229,0,.1)':'rgba(68,204,136,.1)'};color:${v===0?'var(--danger)':v<3?'var(--accent)':'var(--success)'};">${v}</span>`;
               return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
@@ -7905,6 +7994,30 @@ function renderStocks(el, actions) {
   setTimeout(syncStickyHeaders, 50);
 }
 
+function stockRowUniqueHTML(p) {
+  const v = p.stocks.maison||0;
+  const btq = STOCK_BTQ_COLS.reduce((t,c)=>t+(p.stocks[c.key]||0),0);
+  const col = v===0?'var(--danger)':v<3?'var(--accent)':'var(--success)';
+  const bg = v===0?'rgba(255,68,68,.1)':v<3?'rgba(255,229,0,.1)':'rgba(68,204,136,.1)';
+  return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
+    <td class="stk-cat"><span style="font-size:11px;padding:2px 8px;background:var(--border);border-radius:4px;color:var(--text);font-weight:700;text-transform:uppercase;letter-spacing:.5px;">${p.categorie||'—'}</span></td>
+    <td style="font-weight:700;">${p.emoji} ${p.name}</td>
+    <td style="font-weight:700;color:var(--accent);">${p.price}€</td>
+    <td style="text-align:center;white-space:nowrap;" onclick="event.stopPropagation()">
+      <div style="display:inline-flex;align-items:center;gap:6px;">
+        <button onclick="quickUpdateStock(${p.id},'maison',${Math.max(0,v-1)})" class="btn btn-secondary btn-sm" style="padding:2px 9px;font-size:15px;">−</button>
+        <span style="display:inline-block;min-width:32px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:800;background:${bg};color:${col};">${v}</span>
+        <button onclick="quickUpdateStock(${p.id},'maison',${v+1})" class="btn btn-secondary btn-sm" style="padding:2px 9px;font-size:15px;">+</button>
+      </div>
+    </td>
+    <td style="text-align:center;color:var(--muted);">${btq}</td>
+    <td style="display:flex;gap:4px;" onclick="event.stopPropagation()">
+      <button class="btn btn-secondary btn-sm" onclick="openAdjustStockMM(${p.id})" title="Saisir la quantité">✏️</button>
+      <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter au Planning du Jour" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
+    </td>
+  </tr>`;
+}
+
 function syncStickyHeaders() {
   const bar = document.getElementById('stocks-filter-bar') || document.getElementById('prod-filter-bar');
   if(bar) {
@@ -7928,6 +8041,7 @@ function updateStocksTable() {
   if(!tbody) { renderStocks(document.getElementById('content'),document.getElementById('topbar-actions')); return; }
   const sb = (v) => `<span style="display:inline-block;min-width:28px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:700;font-size:12px;background:${v===0?'rgba(255,68,68,.1)':v<3?'rgba(255,229,0,.1)':'rgba(68,204,136,.1)'};color:${v===0?'var(--danger)':v<3?'var(--accent)':'var(--success)'};">${v}</span>`;
   tbody.innerHTML = filtered.map(p => {
+    if(stockUnique()) return stockRowUniqueHTML(p);
     const total = (p.stocks.maison||0)+(p.stocks.marche||0);
     return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
       <td><span style="font-size:11px;padding:2px 8px;background:var(--border);border-radius:4px;color:var(--text);font-weight:700;text-transform:uppercase;letter-spacing:.5px;">${p.categorie||'—'}</span></td>
@@ -7955,7 +8069,7 @@ function openAdjustStockMM(productId) {
   openModal(`
     <div class="modal-title">${p.emoji} ${p.name}</div>
     <div style="margin-bottom:12px;font-size:12px;color:var(--muted);">${p.categorie} · ${p.price}€</div>
-    ${[{key:'maison',label:'🏠 Maison'},{key:'marche',label:'🏪 Marché'}].map(d=>`
+    ${(stockUnique()?[{key:'maison',label:'📦 Stock'}]:[{key:'maison',label:'🏠 Maison'},{key:'marche',label:'🏪 Marché'}]).map(d=>`
       <div class="form-group">
         <label class="form-label">${d.label}</label>
         <div class="number-row">
@@ -7983,7 +8097,7 @@ function doAdjustStockMM(productId) {
   const raisonEl = document.getElementById('adj-raison');
   const raison = (raisonEl && raisonEl.value.trim()) ? raisonEl.value.trim() : 'Correction manuelle';
   p.stocks.maison = Math.max(0, +document.getElementById('adj-maison').value);
-  p.stocks.marche = Math.max(0, +document.getElementById('adj-marche').value);
+  p.stocks.marche = document.getElementById('adj-marche') ? Math.max(0, +document.getElementById('adj-marche').value) : 0;
   if(p.stocks.maison!==beforeMaison) logStockChange(p.id, p.name, 'maison', beforeMaison, p.stocks.maison, raison);
   if(p.stocks.marche!==beforeMarche) logStockChange(p.id, p.name, 'marche', beforeMarche, p.stocks.marche, raison);
   saveData(); closeModal(); showToast('Stock mis à jour ✅', true);
@@ -7991,6 +8105,7 @@ function doAdjustStockMM(productId) {
 }
 
 function openReassortOne(productId) {
+  if(stockUnique()){ showToast('Un seul stock : plus de transfert maison / marché', true); return; }
   const p = db.products.find(x=>x.id===productId);
   openModal(`
     <div class="modal-title">Réassort → Marché</div>
@@ -8065,7 +8180,7 @@ function jaiImpListHTML() {
         <div style="font-weight:700;">${p.name}${pjpRubBadge(p.categorie)}</div>
       </div>
       <div style="margin-left:auto;text-align:right;font-size:11px;color:var(--muted);line-height:1.5;">
-        🏠 <b style="color:var(--text);">${p.stocks.maison||0}</b> · 🏪 <b style="color:var(--text);">${p.stocks.marche||0}</b><br>
+        ${stockUnique()?`📦 <b style="color:var(--text);">${p.stocks.maison||0}</b>`:`🏠 <b style="color:var(--text);">${p.stocks.maison||0}</b> · 🏪 <b style="color:var(--text);">${p.stocks.marche||0}</b>`}<br>
         <span onclick="event.stopPropagation();openFicheTracabilite(${p.id})" style="color:#7c5cff;cursor:pointer;">📊 ${nb} impr.</span>
       </div>
     </div>`;
@@ -8104,17 +8219,17 @@ function openJaiImprimeQty(productId) {
       <input type="number" inputmode="numeric" class="form-input" id="jaiimp-qty" value="1" min="1" style="font-size:24px;font-weight:800;text-align:center;" oninput="jaiImpFromQty()">
     </div>
 
-    <div style="display:flex;gap:10px;">
+    <div style="display:${stockUnique()?'none':'flex'};gap:10px;">
       <div class="form-group" style="flex:1;">
         <label class="form-label">🏠 Maison</label>
-        <input type="number" inputmode="numeric" class="form-input" id="jaiimp-maison" value="0" min="0" style="text-align:center;font-weight:700;" oninput="jaiImpFromMaison()">
+        <input type="number" inputmode="numeric" class="form-input" id="jaiimp-maison" value="${stockUnique()?1:0}" min="0" style="text-align:center;font-weight:700;" oninput="jaiImpFromMaison()">
       </div>
       <div class="form-group" style="flex:1;">
         <label class="form-label" style="color:var(--success);">🏪 Marché</label>
-        <input type="number" inputmode="numeric" class="form-input" id="jaiimp-marche" value="1" min="0" style="text-align:center;font-weight:700;" oninput="jaiImpFromMarche()">
+        <input type="number" inputmode="numeric" class="form-input" id="jaiimp-marche" value="${stockUnique()?0:1}" min="0" style="text-align:center;font-weight:700;" oninput="jaiImpFromMarche()">
       </div>
     </div>
-    <div id="jaiimp-check" style="text-align:center;font-size:13px;font-weight:700;color:var(--success);margin:4px 0 14px;">✓ 0 + 1 = 1</div>
+    <div id="jaiimp-check" style="${stockUnique()?'display:none;':''}text-align:center;font-size:13px;font-weight:700;color:var(--success);margin:4px 0 14px;">✓ 0 + 1 = 1</div>
 
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="openJaiImprime()">← Retour</button>
@@ -8123,7 +8238,8 @@ function openJaiImprimeQty(productId) {
   `);
 }
 
-function jaiImpFromQty(){ // change le total : on garde Maison, le reste va au Marché (défaut Marché)
+function jaiImpFromQty(){
+  if(stockUnique()){ const t=Math.max(0, parseInt(document.getElementById('jaiimp-qty').value)||0); document.getElementById('jaiimp-maison').value=t; document.getElementById('jaiimp-marche').value=0; jaiImpCheck(); return; } // change le total : on garde Maison, le reste va au Marché (défaut Marché)
   const tot = Math.max(0, parseInt(document.getElementById('jaiimp-qty').value)||0);
   let ma = parseInt(document.getElementById('jaiimp-maison').value)||0;
   if(ma>tot) ma=tot; if(ma<0) ma=0;
@@ -8177,7 +8293,7 @@ function doJaiImprime(productId){
     qty: tot, maison: ma, marche: mr
   });
   saveData(); closeModal();
-  showToast(`🖨️ ${p.name} : +${tot} imprimés (🏠${ma} · 🏪${mr})`, true);
+  showToast(stockUnique()?`🖨️ ${p.name} : +${tot} au stock`:`🖨️ ${p.name} : +${tot} imprimés (🏠${ma} · 🏪${mr})`, true);
   if(jaiImpOrigin==='products') renderProducts(document.getElementById('content'), document.getElementById('topbar-actions'));
   else renderStocks(document.getElementById('content'), document.getElementById('topbar-actions'));
 }
@@ -8929,6 +9045,7 @@ function openStockHistory(filtreProduit) {
 }
 
 function openReassortModal() {
+  if(stockUnique()){ showToast('Un seul stock : plus de transfert maison / marché', true); return; }
   // Multi-product reassort
   const cats = ['all', ...[...new Set(db.products.map(p=>p.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b))];
   const prods = db.products.filter(p=>(p.stocks.maison||0)>0);
@@ -8978,6 +9095,7 @@ function doAdjustStock(productId) { doAdjustStockMM(productId); }
 
 // ===================== RETOUR MARCHÉ → MAISON =====================
 function openRetourModal() {
+  if(stockUnique()){ showToast('Un seul stock : plus de transfert maison / marché', true); return; }
   const prods = db.products.filter(p => (p.stocks.marche||0) > 0);
   if(prods.length === 0) { showToast('Aucun produit en stock Marché', false); return; }
   openModal(`
@@ -9026,6 +9144,7 @@ function doRetourMulti() {
 }
 
 function openRetourOne(productId) {
+  if(stockUnique()){ showToast('Un seul stock : plus de transfert maison / marché', true); return; }
   const p = db.products.find(x => x.id === productId);
   if(!p) return;
   const stockMarche = p.stocks.marche || 0;
@@ -9585,8 +9704,8 @@ function buildProductsTableHTML() {
           <th>Catégorie</th>
           <th>Produit</th>
           <th>Prix</th>
-          <th style="text-align:center">🏠 Maison</th>
-          <th style="text-align:center">🏪 Marché</th>
+          <th style="text-align:center">${stockUnique()?'📦 Stock':'🏠 Maison'}</th>
+          ${stockUnique()?'':'<th style="text-align:center">🏪 Marché</th>'}
           <th style="text-align:center">🎨 Art.C</th>
           <th style="text-align:center">💛 Btq Véro</th>
           <th style="text-align:center">🎮 Video Gamers</th>
@@ -9609,13 +9728,13 @@ function buildProductsTableHTML() {
                 <button onclick="quickUpdateStock(${p.id},'maison',(${p.stocks.maison||0})+1)" class="btn btn-secondary btn-sm" style="padding:1px 6px;font-size:13px;">+</button>
               </div>
             </td>
-            <td style="text-align:center;" onclick="event.stopPropagation()">
+            ${stockUnique()?'':`<td style="text-align:center;" onclick="event.stopPropagation()">
               <div style="display:inline-flex;align-items:center;gap:3px;">
                 <button onclick="quickUpdateStock(${p.id},'marche',Math.max(0,(${p.stocks.marche||0})-1))" class="btn btn-secondary btn-sm" style="padding:1px 6px;font-size:13px;">−</button>
                 <span style="display:inline-block;min-width:28px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:700;font-size:12px;background:${(p.stocks.marche||0)===0?'rgba(255,68,68,.1)':(p.stocks.marche||0)<3?'rgba(255,229,0,.1)':'rgba(68,204,136,.1)'};color:${(p.stocks.marche||0)===0?'var(--danger)':(p.stocks.marche||0)<3?'var(--accent)':'var(--success)'}">${p.stocks.marche||0}</span>
                 <button onclick="quickUpdateStock(${p.id},'marche',(${p.stocks.marche||0})+1)" class="btn btn-secondary btn-sm" style="padding:1px 6px;font-size:13px;">+</button>
               </div>
-            </td>
+            </td>`}
             <td style="text-align:center;" onclick="event.stopPropagation()">
               <div style="display:inline-flex;align-items:center;gap:3px;">
                 <button onclick="quickUpdateStock(${p.id},'artComplices',Math.max(0,(${p.stocks.artComplices||0})-1))" class="btn btn-secondary btn-sm" style="padding:1px 6px;font-size:13px;">−</button>
@@ -9742,7 +9861,7 @@ function doExportPdfCatalogue() {
           <tr style="background:#fafafa;">
             <th style="padding:6px 10px;text-align:left;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:36%;">Produit</th>
             <th style="padding:6px 10px;text-align:right;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:12%;">Prix</th>
-            <th style="padding:6px 10px;text-align:center;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:14%;">Stock Maison</th>
+            <th style="padding:6px 10px;text-align:center;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:14%;">${stockUnique()?'Stock':'Stock Maison'}</th>
             <th style="padding:6px 10px;text-align:center;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:19%;">Présent</th>
             <th style="padding:6px 10px;text-align:center;font-size:10px;text-transform:uppercase;color:#666;border-bottom:1px solid #ddd;width:19%;">À ajouter</th>
           </tr>
@@ -9834,7 +9953,7 @@ function quickUpdateStock(id, champ, val) {
   const newVal = Math.max(0, parseInt(val) || 0);
   p.stocks[champ] = newVal;
   saveData();
-  showToast(`Stock ${champ} mis à jour : ${newVal}`, true);
+  showToast(`Stock ${stockUnique()&&champ==='maison'?'':champ+' '}mis à jour : ${newVal}`, true);
   // Rafraîchir la bonne page selon le contexte
   if(document.getElementById('stocks-tbody')) {
     renderStocks(document.getElementById('content'), document.getElementById('topbar-actions'));
@@ -10265,8 +10384,8 @@ function openAddProduct(prefilledCat) {
     <div class="form-group"><label class="form-label">Prix (€)</label><input type="number" class="form-input" id="p-price" value="10" min="0" step="0.5"></div>
     <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;">Stock initial</div>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">🏠 Maison</label><input type="number" class="form-input" id="p-sm" value="0" min="0"></div>
-      <div class="form-group"><label class="form-label">🏪 Marché</label><input type="number" class="form-input" id="p-smr" value="0" min="0"></div>
+      <div class="form-group"><label class="form-label">${stockUnique()?'📦 Stock':'🏠 Maison'}</label><input type="number" class="form-input" id="p-sm" value="0" min="0"></div>
+      <div class="form-group" style="${stockUnique()?'display:none;':''}"><label class="form-label">🏪 Marché</label><input type="number" class="form-input" id="p-smr" value="0" min="0"></div>
       <div class="form-group"><label class="form-label" style="color:#e74c3c;">🎨 Arts Complices</label><input type="number" class="form-input" id="p-sac" value="0" min="0"></div>
       <div class="form-group"><label class="form-label" style="color:#f39c12;">💛 Btq Véro</label><input type="number" class="form-input" id="p-sbv" value="0" min="0"></div>
     </div>
@@ -10357,10 +10476,10 @@ function openEditProduct(id) {
     <div class="form-group"><label class="form-label">Nom</label><input class="form-input" id="p-name" value="${p.name}"></div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Prix (€)</label><input type="number" class="form-input" id="p-price" value="${p.price}" min="0" step="0.5" oninput="updateMargeEdit()"></div>
-      <div class="form-group"><label class="form-label">🏠 Maison / 🏪 Marché</label>
+      <div class="form-group"><label class="form-label">${stockUnique()?'📦 Stock':'🏠 Maison / 🏪 Marché'}</label>
         <div style="display:flex;gap:6px;">
           <input type="number" class="form-input" id="p-stockmaison" value="${p.stocks.maison||0}" min="0" placeholder="Maison">
-          <input type="number" class="form-input" id="p-stockmarche" value="${p.stocks.marche||0}" min="0" placeholder="Marché">
+          <input type="number" class="form-input" id="p-stockmarche" value="${p.stocks.marche||0}" min="0" placeholder="Marché" style="${stockUnique()?'display:none;':''}">
         </div>
       </div>
     </div>
@@ -16291,9 +16410,9 @@ function deleteCaisseTicket(id) {
   t.items.forEach(item => {
     const p = db.products.find(x => x.id === item.id);
     if(p) {
-      const avant = p.stocks.marche || 0;
-      p.stocks.marche = avant + (item.qty || 1);
-      logStockChange(p.id, p.name, 'marche', avant, p.stocks.marche, 'Annulation ticket caisse');
+      const cv = cleVente(), avant = p.stocks[cv] || 0;
+      p.stocks[cv] = avant + (item.qty || 1);
+      logStockChange(p.id, p.name, cv, avant, p.stocks[cv], 'Annulation ticket caisse');
     }
   });
   db.caisseHistory = db.caisseHistory.filter(x => x !== t);
@@ -17200,7 +17319,7 @@ const FSync = (function(){
   function markImport(){ forceDet = true; allowShrink = true; }
 
   init();
-  const api = {start, afterStart, attach, detach, beforeSave, afterSave, syncNow, syncNowUi, allowShrinkOnce, openPanel, renderNow, downloadBackup, restoreBackup, markImport, postMerge,
+  const api = {backupNow, start, afterStart, attach, detach, beforeSave, afterSave, syncNow, syncNowUi, allowShrinkOnce, openPanel, renderNow, downloadBackup, restoreBackup, markImport, postMerge,
     _state: () => ({status, attached, running, base, dirty: getDirty(), info}), _core: C};
   window.FSync = api;
   return api;
@@ -20101,8 +20220,8 @@ function planningValidateJob(id) {
       <div class="form-group">
         <label class="form-label">Destination stock</label>
         <select class="form-select" id="val-dest">
-          <option value="maison">🏠 Maison</option>
-          <option value="marche">🏪 Marché</option>
+          <option value="maison">${stockUnique()?'📦 Stock':'🏠 Maison'}</option>
+          ${stockUnique()?'':'<option value="marche">🏪 Marché</option>'}
         </select>
       </div>
     </div>
@@ -20132,7 +20251,7 @@ function planningDoneWithStock(id) {
       const before = p.stocks[dest] || 0;
       p.stocks[dest] = before + qty;
       logStockChange(p.id, p.name, dest, before, p.stocks[dest], 'Planning impression');
-      showToast(`+${qty} ${p.emoji} ${p.name} → ${dest === 'maison' ? '🏠 Maison' : '🏪 Marché'} ✅`, true);
+      showToast(`+${qty} ${p.emoji} ${p.name} → ${stockUnique() ? '📦 Stock' : dest === 'maison' ? '🏠 Maison' : '🏪 Marché'} ✅`, true);
     }
   } else {
     showToast(`Job terminé — stock non modifié (pas de produit lié)`, true);
@@ -20174,7 +20293,8 @@ function ivReviewData(cat){
     const mar=(e.marche!==undefined) ? Math.max(0,parseInt(e.marche)||0) : (Number((p.stocks||{}).marche)||0);
     const mai=(e.maison!==undefined) ? Math.max(0,parseInt(e.maison)||0) : (Number((p.stocks||{}).maison)||0);
     const item={id:p.id,name:p.name,marche:mar,maison:mai};
-    if(mar===0 && mai===0) rupture.push(item);
+    if(stockUnique()) (mar+mai===0?rupture:ok).push(item);
+    else if(mar===0 && mai===0) rupture.push(item);
     else if(mar>0 && mai===0) reserve.push(item);
     else if(mar===0 && mai>0) marcheVide.push(item);
     else ok.push(item);
@@ -20339,7 +20459,7 @@ function ivApplyEntry(prod, marche, maison){
   window._ivLast = {name:prod.name, marche:marche, maison:maison};
   window._ivLastId = prod.id;
   window._ivMsg = {type:'ok', text:''};
-  vocalSpeak(prod.name+'. Marché '+marche+'. Maison '+maison+'.');
+  vocalSpeak(stockUnique() ? prod.name+'. '+maison+'.' : prod.name+'. Marché '+marche+'. Maison '+maison+'.');
 }
 function ivApplyPartial(prod, marche, maison){
   const current=window._ivEdits[prod.id]||{};
@@ -20373,7 +20493,7 @@ function ivEnterCorrection(targetName){
   const p = named || ((window._ivLastId!=null) ? (db.products||[]).find(x=>x.id===window._ivLastId) : null);
   if(!p){ window._ivMsg={type:'err',text:"⚠️ Rien à corriger — dicte d'abord un produit."}; vocalSpeak('Rien à corriger.'); ivRerender(); return; }
   window._ivCorrMode = p.id; window._ivMsg=null;
-  vocalSpeak('Correction. '+p.name+'. Dis marché et maison.');
+  vocalSpeak('Correction. '+p.name+(stockUnique()?'. Dis la quantité.':'. Dis marché et maison.'));
   ivRerender();
 }
 
@@ -20454,6 +20574,41 @@ function ivBurstParse(raw){
   return ok.length>0;
 }
 
+// Stock unique : « Tortue 12 » ou « Tortue stock 12 ». Les mots marché / maison restent compris (additionnés).
+function ivLireQte(tokens){
+  const st=ivFindVal(tokens,ivIsStock); if(st!==null) return {qte:st, fin:tokens.findIndex(ivIsStock)};
+  const a=ivFindVal(tokens,ivIsMarche), b=ivFindVal(tokens,ivIsMaison);
+  if(a!==null||b!==null) return {qte:(a||0)+(b||0), fin:tokens.findIndex(t=>ivIsMarche(t)||ivIsMaison(t))};
+  let last=null;
+  for(let i=0;i<tokens.length;i++){ const n=ivReadNumber(tokens,i); if(n){ last={qte:n.value,fin:i}; i=n.next-1; } }
+  return last;
+}
+function ivProcessUnique(tokens){
+  const prods=(db.products||[]).filter(p=>p.categorie===window._ivCat);
+  const corrAt=tokens.findIndex(t=>t.indexOf('corrig')===0 || t.indexOf('correct')===0);
+  const corr=window._ivCorrMode!=null ? (db.products||[]).find(x=>x.id===window._ivCorrMode) : null;
+  const rest=corrAt>=0 ? tokens.slice(corrAt+1) : tokens;
+  // Une phrase égale au nom d'un produit (ex. « KPOP 2 ») n'est pas une quantité.
+  const nomSeul=prods.some(p=>vocalNorm(p.name).trim()===rest.join(' '));
+  const q=nomSeul ? null : ivLireQte(rest);
+  const nom=(q ? rest.slice(0,q.fin) : rest).join(' ');
+  const prod = nom ? ivMatchProduct(nom,prods) : (corr || (corrAt>=0 ? prods.find(x=>x.id===window._ivLastId) : null));
+  if(corrAt>=0 && !q){ ivEnterCorrection(nom); return; }
+  if(!prod){
+    window._ivLast=null;
+    window._ivMsg={type:'err', text:window._ivMatchIssue==='ambiguous'?'⚠️ Plusieurs produits correspondent — précise le nom. Rien n\'a été modifié.':'⚠️ Produit non reconnu — rien n\'a été modifié'};
+    vocalSpeak("Je n'ai pas compris."); ivRerender(); return;
+  }
+  if(!q){
+    window._ivLast=null;
+    window._ivMsg={type:'incomplete', text:'⚠️ Il manque la quantité pour '+prod.name+'. Rien n\'a été modifié.'};
+    vocalSpeak("Il manque la quantité."); ivRerender(); return;
+  }
+  window._ivCorrMode=null;
+  ivApplyEntry(prod, 0, q.qte);
+  ivRerender();
+}
+
 function ivProcess(raw){
   if(window._ivPrep && window._ivPrep.active){ ivPrepProcess(raw); return; }
   if(window._ivBurst && window._ivBurst.active){ ivBurstParse(raw); ivRerender(); return; }
@@ -20475,6 +20630,8 @@ function ivProcess(raw){
   if(nrm==='non' || nrm==='no' || isAnnul){
     ivUndo((nrm==='non'||nrm==='no') ? 'Saisie annulée.' : 'Dernière saisie annulée.'); return;
   }
+
+  if(stockUnique()){ ivProcessUnique(tokens); return; }
 
   // 2) MODE CORRECTION : la phrase ne contient que les valeurs, le produit est déjà connu.
   // Cette étape doit passer AVANT une éventuelle nouvelle commande « corrige ».
@@ -20596,6 +20753,7 @@ window._ivPrep = window._ivPrep || null;
 function ivPrepRank(p){
   const m=Number((p.stocks||{}).marche)||0, h=Number((p.stocks||{}).maison)||0;
   if(m===0 && h===0) return 0; // zéro partout
+  if(stockUnique()) return 3;
   if(m===0) return 1;          // marché vide
   if(h===0) return 2;          // maison vide
   return 3;                    // reste
@@ -20640,7 +20798,7 @@ function ivPrepSetIndex(i){
   const p=ivPrepCurrent();
   if(p){
     const m=Number((p.stocks||{}).marche)||0, h=Number((p.stocks||{}).maison)||0;
-    vocalSpeak(p.name+'. Marché '+m+'. Maison '+h+'.');
+    vocalSpeak(p.name+(stockUnique()?'. Stock '+h+'.':'. Marché '+m+'. Maison '+h+'.'));
   }
   ivRerender();
 }
@@ -20650,7 +20808,7 @@ function ivPrepSkip(){
   const p=ivPrepCurrent();
   if(p){
     const m=Number((p.stocks||{}).marche)||0, h=Number((p.stocks||{}).maison)||0;
-    vocalSpeak(p.name+'. Marché '+m+'. Maison '+h+'.');
+    vocalSpeak(p.name+(stockUnique()?'. Stock '+h+'.':'. Marché '+m+'. Maison '+h+'.'));
   } else vocalSpeak('Récap terminé. Vérifie ta préparation.');
   ivRerender();
 }
@@ -20783,7 +20941,7 @@ function renderInventaireVocal(el, actions){
       return `<div onclick="ivPrepSetIndex(${i})" style="cursor:pointer;border:2px solid ${selected?'var(--accent)':'var(--border)'};background:${selected?'rgba(255,229,0,.10)':'var(--card)'};border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span style="font-size:10px;font-weight:800;min-width:72px;color:${rank===0?'#ff6b6b':rank===1?'#ffb84d':rank===2?'#6bb7ff':'var(--muted)'};">${lab}</span>
         <span style="font-weight:800;flex:1;min-width:150px;">${vocalEsc(p.name)}</span>
-        <span style="font-size:12px;color:var(--muted);">🏪 ${m} · 🏠 ${h}</span>
+        <span style="font-size:12px;color:var(--muted);">${stockUnique()?'📦 '+h:'🏪 '+m+' · 🏠 '+h}</span>
         ${d?`<span style="font-size:11px;font-weight:800;background:rgba(46,160,67,.15);border:1px solid var(--success);border-radius:7px;padding:3px 7px;color:var(--success);">✓ ${d.qty} ${d.unit==='plateau'?(d.qty>1?'plateaux':'plateau'):(d.qty>1?'unités':'unité')}</span>`:''}
       </div>`;
     }).join('');
@@ -20800,7 +20958,7 @@ function renderInventaireVocal(el, actions){
       ${cur?`<div style="background:var(--card);border:3px solid var(--accent);border-radius:16px;padding:16px;text-align:center;margin-bottom:12px;">
         <div style="font-size:12px;color:var(--muted);">Produit ${s.idx+1} / ${s.list.length}</div>
         <div style="font-size:24px;font-weight:900;margin:5px 0;">${vocalEsc(cur.name)}</div>
-        <div style="font-size:18px;font-weight:800;margin-bottom:10px;">🏪 Marché ${Number((cur.stocks||{}).marche)||0} &nbsp; 🏠 Maison ${Number((cur.stocks||{}).maison)||0}</div>
+        <div style="font-size:18px;font-weight:800;margin-bottom:10px;">${stockUnique()?'📦 Stock '+(Number((cur.stocks||{}).maison)||0):'🏪 Marché '+(Number((cur.stocks||{}).marche)||0)+' &nbsp; 🏠 Maison '+(Number((cur.stocks||{}).maison)||0)}</div>
         <button onclick="ivMicStart()" style="width:82px;height:82px;border-radius:50%;border:none;cursor:pointer;font-size:36px;background:radial-gradient(circle at 50% 40%,#ffe500,#c9b800);">🎤</button>
         <div style="font-size:12px;color:var(--muted);margin:7px 0;">Dis « 2 plateaux », « 6 unités » ou « passe »</div>
         <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
@@ -20844,8 +21002,8 @@ function renderInventaireVocal(el, actions){
     return `
     <div style="background:var(--card);border:2px solid ${touched?'var(--accent)':'var(--border)'};border-radius:12px;padding:9px 10px 11px;">
       <div style="font-size:12.5px;font-weight:800;line-height:1.15;min-height:2.4em;margin-bottom:5px;word-break:break-word;">${p.name}</div>
-      ${ivLine(p.id,'marche','🏪', oldMar, newMar)}
-      ${ivLine(p.id,'maison','🏠', oldMai, newMai)}
+      ${stockUnique()?'':ivLine(p.id,'marche','🏪', oldMar, newMar)}
+      ${ivLine(p.id,'maison',stockUnique()?'📦':'🏠', oldMai, newMai)}
     </div>`;
   }).join('');
 
@@ -20854,7 +21012,7 @@ function renderInventaireVocal(el, actions){
   const corrP = (window._ivCorrMode!=null) ? (db.products||[]).find(x=>x.id===window._ivCorrMode) : null;
   const review = reviewActive ? ivReviewData(cat) : null;
   const ivAlertList = (items,emptyText) => items.length
-    ? items.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--border);font-weight:700;">${vocalEsc(x.name)} <span style="font-weight:600;color:var(--muted);">— 🏪 ${x.marche} · 🏠 ${x.maison}</span></div>`).join('')
+    ? items.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--border);font-weight:700;">${vocalEsc(x.name)} <span style="font-weight:600;color:var(--muted);">— ${stockUnique()?'📦 '+x.maison:'🏪 '+x.marche+' · 🏠 '+x.maison}</span></div>`).join('')
     : `<div style="color:var(--muted);font-size:12px;">${emptyText}</div>`;
   const reviewPanel = review ? `
     <div style="background:var(--card);border:3px solid var(--accent);border-radius:16px;padding:16px;margin-bottom:14px;">
@@ -20879,19 +21037,19 @@ function renderInventaireVocal(el, actions){
       ${ corrP ? `<div style="margin-top:10px;background:rgba(58,160,255,.12);border:2px solid #3aa0ff;border-radius:12px;padding:10px;font-size:16px;font-weight:800;color:#7cc0ff;">✏️ Correction de : ${vocalEsc(corrP.name)}<div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;">Appuie sur le micro et dis : « marché X, maison Y »</div></div>` : '' }
       ${window._ivBurst && window._ivBurst.active ? `
         <div style="margin-top:10px;background:rgba(58,160,255,.12);border:2px solid #3aa0ff;border-radius:12px;padding:10px;">
-          <div style="font-size:17px;font-weight:900;color:#7cc0ff;">⚡ RAFALE ${window._ivBurst.field==='marche'?'MARCHÉ':'MAISON'} ACTIVE</div>
+          <div style="font-size:17px;font-weight:900;color:#7cc0ff;">⚡ RAFALE ${stockUnique()?'':window._ivBurst.field==='marche'?'MARCHÉ ':'MAISON '}ACTIVE</div>
           <div style="font-size:12px;color:var(--muted);margin-top:4px;">Enchaîne : « Eren 1 » · « Luffy énervé 1 » · « Luffy 2 »… puis dis « terminé ».</div>
           <button class="btn btn-danger btn-sm" onclick="ivBurstStop(false)" style="margin-top:8px;">⏹ Arrêter la rafale</button>
         </div>` : `
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
-          <button class="btn btn-secondary btn-sm" onclick="ivBurstStart('marche')" style="border-color:#3aa0ff;font-weight:800;">⚡ Rafale Marché</button>
-          <button class="btn btn-secondary btn-sm" onclick="ivBurstStart('maison')" style="border-color:#3aa0ff;font-weight:800;">⚡ Rafale Maison</button>
+          ${stockUnique()?'':`<button class="btn btn-secondary btn-sm" onclick="ivBurstStart('marche')" style="border-color:#3aa0ff;font-weight:800;">⚡ Rafale Marché</button>`}
+          <button class="btn btn-secondary btn-sm" onclick="ivBurstStart('maison')" style="border-color:#3aa0ff;font-weight:800;">${stockUnique()?'⚡ Rafale':'⚡ Rafale Maison'}</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Mode normal : « Tortue, marché 3, maison 15 »</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Mode normal : « ${stockUnique()?'Tortue 12':'Tortue, marché 3, maison 15'} »</div>
         <div style="font-size:11px;color:var(--muted);margin-top:3px;">Commandes : « corrige » · « non » · « annule la dernière » · « catégorie terminée »</div>`}
       ${ last ? `<div style="margin-top:12px;background:rgba(255,229,0,.08);border:2px solid var(--accent);border-radius:12px;padding:12px;">
           <div style="font-size:23px;font-weight:900;letter-spacing:.5px;word-break:break-word;">${vocalEsc(last.name)}</div>
-          <div style="font-size:20px;font-weight:800;margin-top:6px;">🏪 Marché : ${last.marche} &nbsp; 🏠 Maison : ${last.maison}</div>
+          <div style="font-size:20px;font-weight:800;margin-top:6px;">${stockUnique()?'📦 Stock : '+last.maison:'🏪 Marché : '+last.marche+' &nbsp; 🏠 Maison : '+last.maison}</div>
         </div>` : '' }
       ${ (msg && (msg.type==='err'||msg.type==='incomplete')) ? `<div style="margin-top:12px;background:rgba(255,80,80,.10);border:2px solid #ff5a5a;border-radius:12px;padding:12px;font-size:15px;font-weight:800;color:#ff8080;">${vocalEsc(msg.text)}</div>` : '' }
       ${ heard ? `<div style="font-size:12px;color:var(--muted);margin-top:10px;">Entendu : "${vocalEsc(heard)}"</div>` : '' }
@@ -20900,7 +21058,7 @@ function renderInventaireVocal(el, actions){
   el.innerHTML = `
   <div style="max-width:820px;margin:0 auto;">
     <div style="background:rgba(255,193,7,.10);border:1px solid rgba(255,193,7,.35);border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.4;margin-bottom:14px;">
-      🎤 <b>Inventaire vocal</b> — dicte « produit, marché X, maison Y » (ou saisie au clavier). Tant que tu n'as pas appuyé sur <b>💾 Valider &amp; enregistrer</b> (en haut), rien n'est enregistré et tes vrais stocks ne bougent pas.
+      🎤 <b>Inventaire vocal</b> — dicte « ${stockUnique()?'produit + quantité':'produit, marché X, maison Y'} » (ou saisie au clavier). Tant que tu n'as pas appuyé sur <b>💾 Valider &amp; enregistrer</b> (en haut), rien n'est enregistré et tes vrais stocks ne bougent pas.
     </div>
     ${reviewPanel}
     ${voicePanel}
@@ -20930,9 +21088,9 @@ function renderInventaire(el, actions) {
 
     const rows = prods.map(p => {
       const editM = window._invEdits[p.id]?.maison ?? (p.stocks.maison || 0);
-      const editMar = window._invEdits[p.id]?.marche ?? (p.stocks.marche || 0);
+      const editMar = window._invEdits[p.id]?.[cleVente()] ?? (p.stocks[cleVente()] || 0);
       const changedM = window._invEdits[p.id]?.maison !== undefined && window._invEdits[p.id].maison !== (p.stocks.maison || 0);
-      const changedMar = window._invEdits[p.id]?.marche !== undefined && window._invEdits[p.id].marche !== (p.stocks.marche || 0);
+      const changedMar = window._invEdits[p.id]?.[cleVente()] !== undefined && window._invEdits[p.id][cleVente()] !== (p.stocks[cleVente()] || 0);
       return `<tr>
         <td style="padding:8px 10px;">
           <span style="font-size:16px;">${p.emoji}</span>
@@ -20941,12 +21099,12 @@ function renderInventaire(el, actions) {
         </td>
         <td style="padding:8px;text-align:center;">
           <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
-            <button onclick="invAdj(${p.id},'marche',-1)" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:16px;">−</button>
+            <button onclick="invAdj(${p.id},'${cleVente()}',-1)" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:16px;">−</button>
             <input type="number" value="${editMar}" min="0"
-              onchange="invSet(${p.id},'marche',parseInt(this.value)||0)"
+              onchange="invSet(${p.id},'${cleVente()}',parseInt(this.value)||0)"
               style="width:60px;text-align:center;font-size:15px;font-weight:700;border:2px solid ${changedMar?'#44cc88':'var(--border)'};border-radius:6px;background:${changedMar?'rgba(68,204,136,.1)':'var(--card)'};color:var(--text);padding:4px;"
               id="inv-mar-${p.id}">
-            <button onclick="invAdj(${p.id},'marche',1)" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:16px;">+</button>
+            <button onclick="invAdj(${p.id},'${cleVente()}',1)" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:16px;">+</button>
           </div>
         </td>
 
@@ -20954,7 +21112,7 @@ function renderInventaire(el, actions) {
     }).join('');
 
     const totalMaison = prods.reduce((s,p) => s + (window._invEdits[p.id]?.maison ?? (p.stocks.maison||0)), 0);
-    const totalMarche = prods.reduce((s,p) => s + (window._invEdits[p.id]?.marche ?? (p.stocks.marche||0)), 0);
+    const totalMarche = prods.reduce((s,p) => s + (window._invEdits[p.id]?.[cleVente()] ?? (p.stocks[cleVente()]||0)), 0);
     const nbModifs = Object.keys(window._invEdits).length;
 
     return `
@@ -20972,7 +21130,7 @@ function renderInventaire(el, actions) {
           <thead>
             <tr style="border-bottom:2px solid var(--border);">
               <th style="padding:10px;text-align:left;font-size:12px;color:var(--muted);text-transform:uppercase;">Produit</th>
-              <th style="padding:10px;text-align:center;font-size:12px;color:var(--success);text-transform:uppercase;">🏪 Marché</th>
+              <th style="padding:10px;text-align:center;font-size:12px;color:var(--success);text-transform:uppercase;">${stockUnique()?'📦 Stock':'🏪 Marché'}</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -21028,7 +21186,7 @@ function invAdj(productId, field, delta) {
   const current = window._invEdits[productId]?.[field] ?? (p.stocks[field] || 0);
   const newVal = Math.max(0, current + delta);
   invSet(productId, field, newVal);
-  const input = document.getElementById('inv-' + (field === 'maison' ? 'm' : 'mar') + '-' + productId);
+  const input = document.getElementById('inv-' + (field === 'maison' && !stockUnique() ? 'm' : 'mar') + '-' + productId);
   if (input) input.value = newVal;
   // Sauvegarde auto
   const p2 = db.products.find(x => x.id === productId);
@@ -21094,12 +21252,12 @@ function renderInventaireMarche(el, actions) {
     let tableHTML = '<div id="im-print-area"><div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Inventaire Marché — '
       + new Date().toLocaleDateString('fr-FR') + ' &nbsp;·&nbsp; '
       + db.products.length + ' références &nbsp;·&nbsp; '
-      + db.products.reduce((s,p)=>s+(p.stocks.marche||0),0) + ' pièces</div>';
+      + db.products.reduce((s,p)=>s+(p.stocks[cleVente()]||0),0) + ' pièces</div>';
 
     cats.forEach(cat => {
       const prods = db.products.filter(p => p.categorie === cat).sort((a,b) => a.name.localeCompare(b.name));
       if(prods.length === 0) return;
-      const totalCat = prods.reduce((s,p)=>s+(p.stocks.marche||0),0);
+      const totalCat = prods.reduce((s,p)=>s+(p.stocks[cleVente()]||0),0);
       const isAlerteCat = cat === CAT_ALERTE;
 
       tableHTML += '<table style="width:100%;border-collapse:collapse;margin-bottom:18px;">'
@@ -21117,7 +21275,7 @@ function renderInventaireMarche(el, actions) {
         + '</tr></thead><tbody>';
 
       prods.forEach(p => {
-        const qte = p.stocks.marche || 0;
+        const qte = p.stocks[cleVente()] || 0;
         const alerte = isAlerteCat && qte <= SEUIL_ALERTE;
         const rowIdx = prods.indexOf(p);
         const rowBgBase = rowIdx % 2 === 0 ? 'background:var(--bg);' : 'background:rgba(128,128,128,.07);';
@@ -23072,14 +23230,15 @@ Aucun chemin dynamique, aucune écriture et aucune persistance de conversation.
       return result('consult.stock_needs',response.answer,{outcome:response.outcome,pending:response.pending});
     }
     const needs=candidates.map(product=>{
-      const stock=Object.prototype.hasOwnProperty.call(product.stocks,'marche')?product.stocks.marche:null;
+      const cleStock=(typeof stockUnique==='function'&&stockUnique())?'maison':'marche';
+      const stock=Object.prototype.hasOwnProperty.call(product.stocks,cleStock)?product.stocks[cleStock]:null;
       return {product,stock,missing:stock===null?null:Math.max(0,threshold-stock)};
     }).filter(item=>item.stock!==null&&item.stock<=threshold).sort((a,b)=>a.stock-b.stock||a.product.name.localeCompare(b.product.name));
-    if(!needs.length) return result('consult.stock_needs','Aucun produit correspondant n’est au seuil d’alerte Marché de '+threshold+' pièce(s).');
+    if(!needs.length) return result('consult.stock_needs','Aucun produit correspondant n’est au seuil d’alerte '+((typeof stockUnique==='function'&&stockUnique())?'':'Marché ')+'de '+threshold+' pièce(s).');
     const shown=needs.slice(0,12);
-    const text=shown.map(item=>item.product.name+' : '+item.stock+' au Marché, '+item.missing+' manquante(s) pour revenir à '+threshold).join(' ; ');
+    const text=shown.map(item=>item.product.name+' : '+item.stock+((typeof stockUnique==='function'&&stockUnique())?' en stock, ':' au Marché, ')+item.missing+' manquante(s) pour revenir à '+threshold).join(' ; ');
     const more=needs.length>12?' ; '+(needs.length-12)+' autre(s) produit(s) non affiché(s)':'';
-    return result('consult.stock_needs','Besoins selon le seuil Marché enregistré ('+threshold+') : '+text+more+'.',{facts:shown.map(item=>fact('product_stock',item.product.name+' — besoin Marché',item.missing,'pièces'))});
+    return result('consult.stock_needs','Besoins selon le seuil '+((typeof stockUnique==='function'&&stockUnique())?'':'Marché ')+'enregistré ('+threshold+') : '+text+more+'.',{facts:shown.map(item=>fact('product_stock',item.product.name+((typeof stockUnique==='function'&&stockUnique())?' — besoin':' — besoin Marché'),item.missing,'pièces'))});
   }
   function filamentReader(data,message){
     const filaments=projectFilaments(data),q=normalize(message);
@@ -23400,6 +23559,7 @@ validées; les règles persistantes et leurs écritures attendent le bloc 9A-3.
     const number=Number(value);return Number.isInteger(number)&&number>=0?number:null;
   }
   function scopeLocations(scope){
+    if(typeof stockUnique==='function'&&stockUnique()&&(scope==='maison'||scope==='marche'||scope==='maison_marche'))return ['maison'];
     if(scope==='maison_marche')return ['maison','marche'];
     if(scope==='maison')return ['maison'];
     if(scope==='marche')return ['marche'];
@@ -25189,7 +25349,8 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
     if(!match){match=q.match(/^(retire|retirer|enleve|enlever)\s+(\d+)\b/);if(match){mode='remove';amount=Number(match[2]);}}
     if(!match){match=q.match(/^(mets|met|mettre|passe|passer|fixe|fixer)\b[\s\S]*?\b(?:a|à)\s*(\d+)\s*(?:au?\s+stock[\s\S]*)?$/);if(match){mode='set';target=Number(match[2]);}}
     if(!mode) return null;
-    const location=q.includes('maison')?'maison':(q.includes('marche')?'marche':(q.includes('arts complices')?'artComplices':(q.includes('video gamer')?'videoGamers':(q.includes('vero')||q.includes('bt vero')?'btvero':null))));
+    let location=q.includes('maison')?'maison':(q.includes('marche')?'marche':(q.includes('arts complices')?'artComplices':(q.includes('video gamer')?'videoGamers':(q.includes('vero')||q.includes('bt vero')?'btvero':null))));
+    if(typeof stockUnique==='function'&&stockUnique()&&(!location||location==='marche')) location='maison';
     if(!location) return {kind:'clarification',answer:'Pour quel emplacement veux-tu modifier le stock : Maison, Marché, Arts Complices ou Véro ?'};
     const products=Array.isArray(currentData&&currentData.products)?currentData.products:[];
     // Le résolveur est privé dans le courtier de consultation : on passe par
