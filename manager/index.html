@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.47 ✅ (Stats = caisse, date des ventes)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.48 ✅ (sans alertes stock au tableau de bord)</div>
     </div>
   </nav>
 
@@ -2247,48 +2247,6 @@ function renderDashboard(el, actions) {
           </div>
         `).join('')}
       </div>
-    </div>
-    <div class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div class="card-title" style="margin:0;">Alertes Stock</div>
-        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);">
-          Seuil :
-          <select onchange="db.stockAlertSeuil=+this.value;saveData();render('dashboard')"
-            style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;color:var(--text);font-size:12px;cursor:pointer;">
-            ${[1,2,3,5,10].map(v=>`<option value="${v}" ${(db.stockAlertSeuil||3)===v?'selected':''}>${v} pièce${v>1?'s':''}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-      ${(() => {
-        const seuil = db.stockAlertSeuil || 3;
-        // Alerte uniquement sur stock MARCHÉ (selon préférence Pat)
-        const cv = cleVente();
-        const alertsMarche = db.products.filter(p=>(p.stocks[cv]||0)<=seuil).sort((a,b)=>(a.stocks[cv]||0)-(b.stocks[cv]||0));
-        const critique = alertsMarche.filter(p=>(p.stocks[cv]||0)===0);
-        const bas = alertsMarche.filter(p=>(p.stocks[cv]||0)>0);
-        return `
-          ${alertsMarche.length>0?`
-            ${critique.length>0?`
-              <div style="padding:10px 12px;background:rgba(230,48,48,.1);border-left:3px solid var(--danger);border-radius:6px;margin-bottom:10px;">
-                <strong style="color:var(--danger);font-size:13px;">⚠️ ${critique.length} produit${critique.length>1?'s':''} en RUPTURE</strong>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">À relancer en production ou à retirer du catalogue</div>
-              </div>
-            `:''}
-            <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">${stockUnique()?'📦 Stock':'🏪 Stock Marché'} ≤ ${seuil}</div>
-            ${alertsMarche.slice(0,12).map(p=>{
-              const stockM = p.stocks[cv]||0;
-              const stockMaison = p.stocks.maison||0;
-              return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:${stockM===0?'rgba(230,48,48,.08)':'rgba(255,176,32,.08)'};border-radius:8px;margin-bottom:5px;border:1px solid ${stockM===0?'rgba(230,48,48,.25)':'rgba(255,176,32,.2)'};">
-                <span style="font-size:14px;">${p.emoji}</span>
-                <div style="flex:1;font-size:12px;font-weight:600;">${p.name}</div>
-                ${stockUnique()?'':`<span class="badge" style="background:rgba(100,160,255,.15);color:#64a0ff;font-size:10px;">Maison: ${stockMaison}</span>`}
-                <span class="badge" style="background:${stockM===0?'rgba(230,48,48,.2)':'rgba(255,176,32,.2)'};color:${stockM===0?'var(--danger)':'var(--warn)'};font-weight:700;">${stockM===0?'🔴 RUPTURE':'⚠️ '+stockM}</span>
-              </div>`;
-            }).join('')}
-            ${alertsMarche.length>12?`<div style="text-align:center;font-size:11px;color:var(--muted);padding:6px;">+ ${alertsMarche.length-12} autre${alertsMarche.length-12>1?'s':''} produit${alertsMarche.length-12>1?'s':''} en stock bas...</div>`:''}
-          `:'<div class="empty" style="padding:20px 0;"><div class="empty-icon" style="font-size:28px;">✅</div><div class="empty-text" style="font-size:13px;font-weight:600;color:var(--success);">Tous les stocks sont OK</div></div>'}
-        `;
-      })()}
     </div>
   `;
 }
