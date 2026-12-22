@@ -534,6 +534,18 @@ if ('serviceWorker' in navigator) {
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @media (pointer: fine) {
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,.04); }
+    ::-webkit-scrollbar-thumb { background: #555; border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
+    ::-webkit-scrollbar-button:single-button { display: block; width: 12px; height: 14px; background-color: rgba(255,255,255,.08); background-repeat: no-repeat; background-position: center; background-size: 8px; cursor: pointer; }
+    ::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1L8 7H0z' fill='%23ffe500'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 7L8 1H0z' fill='%23ffe500'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 4L7 0V8z' fill='%23ffe500'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:horizontal:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M7 4L1 0V8z' fill='%23ffe500'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:hover { background-color: rgba(255,229,0,.25); }
+  }
 
   /* TABS */
   .tabs { display: flex; gap: 4px; background: var(--surface); padding: 4px; border-radius: 10px; margin-bottom: 16px; width: fit-content; }
@@ -949,7 +961,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.55 ✅ (promos déduites de leur seule catégorie)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.56 ✅ (tickets calés, marchés « Fait » auto, défilement)</div>
     </div>
   </nav>
 
@@ -11858,7 +11870,7 @@ function topNomPropre(n){ return String(n||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/, ''
 // réparties sur les articles de la catégorie concernée, pour que les montants soient ceux réellement encaissés
 function topFacteursPromo(t){
   const items = t.items || [], D = Number(t.promosDiscount)||0, f = new Map();
-  if(D <= 0 || !items.length) return f;
+  if(!items.length) return f;
   const pu = it => (it.prixCustom != null ? Number(it.prixCustom) : Number(it.price)) || 0;
   const base = it => pu(it) * (Number(it.qty)||0);
   const norm = x => String(x||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
@@ -11873,8 +11885,12 @@ function topFacteursPromo(t){
     if(!cibles.length){ const cat = (items.find(it => it.name === pa.name)||{}).categorie; if(cat) cibles = items.filter(it => it.categorie === cat); }
     if(cibles.length && repartir(cibles, Math.min(m, reste))) reste -= Math.min(m, reste);
   });
-  if(reste > 0.005) repartir(items, reste);
-  items.forEach(it => { const bb = base(it); if(bb > 0 && remise.get(it) > 0) f.set(it, Math.max(0, (bb - remise.get(it)) / bb)); });
+  if(D > 0 && reste > 0.005) repartir(items, reste);
+  // Si les articles ne tombent pas sur le total encaissé (prix mal saisi en caisse, ex. 4 × 10 € pour un ticket de 10 €),
+  // c'est le total du ticket qui fait foi : on cale les articles dessus
+  const apres = items.reduce((a, it) => a + base(it) - remise.get(it), 0), total = Number(t.total);
+  const cale = (apres > 0 && isFinite(total) && total >= 0 && Math.abs(apres - total) > 0.01) ? total / apres : 1;
+  items.forEach(it => { const bb = base(it); if(bb <= 0) return; const fx = Math.max(0, (bb - remise.get(it)) / bb) * cale; if(Math.abs(fx - 1) > 1e-9) f.set(it, fx); });
   return f;
 }
 function topLignesTicket(it, facteur){
@@ -14404,7 +14420,7 @@ function planningJourDelTache(date, idx) {
 function autoStatutMarches() {
   let changed = false;
   (db.marches||[]).forEach(m => {
-    if(m.statutManuel)return;
+    if(m.statutManuel && !((Number(m.ca)||0) > 0 && m.statut === 'upcoming'))return; // un CA saisi passe quand même le marché en « Fait » (demande de Pat)
     const caJours = marcheMulti(m) ? marcheDates(m).reduce((a, d) => a + caisseJour(d).ca, 0) : 0;   // seulement pour savoir si le marché a eu des ventes
     if(((m.ca||0) > 0 || caJours > 0) && m.statut !== 'annule' && m.statut !== 'done') {
       m.statut = 'done';
@@ -22468,6 +22484,7 @@ body.solaire :is(input,select,textarea,button):focus-visible{outline:3px solid #
     if(!get('me-ville').trim()||!get('me-date')||[tables,grilles,Number(get('me-prix')),Number(get('me-ca'))].some(n=>!Number.isFinite(n)||n<0)){showToast('Vérifie la ville, la date et les montants',false);return;}
     m.statutManuel=true;
     Object.assign(m,{date:get('me-date'),dateFin:get('me-date-fin')||null,ville:get('me-ville').trim().toUpperCase(),distance:get('me-distance'),type:get('me-type'),tables,barnum,grilles,materiel:materialText(tables,barnum,grilles),prixPlace:Number(get('me-prix'))||0,paiement:get('me-paiement'),installation:get('me-install'),horaires:get('me-horaires'),ca:Number(get('me-ca'))||0,notes:get('me-notes'),observations:get('me-observations'),statut:get('me-statut')});
+    if((Number(m.ca)||0) > 0 && m.statut === 'upcoming') m.statut = 'done'; // CA saisi = marché fait
     saveData(); closeModal(); showToast('Marché mis à jour ✅',true); render('marches');
   };
 
