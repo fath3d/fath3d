@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.53 ✅ (Top produits des boutiques)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.54 ✅ (Top produits : promos déduites)</div>
     </div>
   </nav>
 
@@ -11854,8 +11854,21 @@ const TOP_GROUPES = [
 // Clicker = nom en « CLICKER… » ou produit du Panier 6€ (ce sont tous des clickers, dit Pat)
 function topEstClicker(label, cat){ return /^CLI?C?KER\b/i.test(String(label||'')) || /^(PANIER\s*6\s*€?|FIDGET)$/i.test(String(cat||'').trim()); }
 function topNomPropre(n){ return String(n||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').replace(/\s*\[.*\]\s*$/, '').trim(); }
-function topLignesTicket(it){
-  const qty = Number(it.qty)||0, prix = Number(it.price)||0;
+// Remises de la caisse : prix modifié à la ligne (prixCustom) et promos du ticket (ex. 3 Hueforge = 2 payés),
+// réparties sur les articles de la catégorie concernée, pour que les montants soient ceux réellement encaissés
+function topFacteursPromo(t){
+  const items = t.items || [], D = Number(t.promosDiscount)||0, f = new Map();
+  if(D <= 0) return f;
+  const pu = it => (it.prixCustom != null ? Number(it.prixCustom) : Number(it.price)) || 0;
+  const cats = new Set((t.promosApplied||[]).map(pa => (items.find(it => it.name === pa.name)||{}).categorie).filter(Boolean));
+  let cibles = items.filter(it => cats.has(it.categorie));
+  if(!cibles.length) cibles = items;
+  const base = cibles.reduce((a, it) => a + pu(it)*(Number(it.qty)||0), 0);
+  if(base > 0) cibles.forEach(it => f.set(it, Math.max(0, (base - D) / base)));
+  return f;
+}
+function topLignesTicket(it, facteur){
+  const qty = Number(it.qty)||0, prix = ((it.prixCustom != null ? Number(it.prixCustom) : Number(it.price)) || 0) * (facteur == null ? 1 : facteur);
   const nomBrut = String(it.name||''), nom = topNomPropre(nomBrut), cat = String(it.categorie||'');
   if(/acompte/i.test(cat) || /COMMANDE|CORRECTION|ACOMPTE|SOLDE LIVRAISON/i.test(nom)) return [];
   const prods = db.products || [];
@@ -11873,7 +11886,8 @@ function topLignesTicket(it){
     const trouves = noms.map(n => prods.find(p => String(p.name||'').toUpperCase() === n && String(p.categorie||'').toUpperCase() === cat.toUpperCase()) || prods.find(p => String(p.name||'').toUpperCase() === n));
     if(noms.length === qty && trouves.every(Boolean)) return trouves.map(p => deProduit(p, 1));
   }
-  return [{key:'n'+nom.toUpperCase()+'|'+cat.toUpperCase(), label:nom || 'Sans nom', cat:cat || 'Autre', qty, ca:qty*prix}];
+  const rapide = /\d\s*€$/.test(nom);
+  return [{key:'n'+nom.toUpperCase()+'|'+cat.toUpperCase(), label:(nom || 'Sans nom') + (rapide ? ' — modèle non précisé' : ''), cat:cat || 'Autre', qty, ca:qty*prix}];
 }
 function topStats(filtreTicket){
   const prods = {}, cats = {};
@@ -11882,14 +11896,15 @@ function topStats(filtreTicket){
     if(!t.date || !filtreTicket(t)) return;
     if(!minDate || t.date < minDate) minDate = t.date;
     if(!maxDate || t.date > maxDate) maxDate = t.date;
-    (t.items||[]).forEach(it => topLignesTicket(it).forEach(l => {
+    const fPromo = topFacteursPromo(t);
+    (t.items||[]).forEach(it => topLignesTicket(it, fPromo.get(it)).forEach(l => {
       // Rubriques à part (ex. les clickers, rangés dans plusieurs catégories du catalogue)
       const rub = l.cat && topEstClicker(l.label, l.cat) ? 'Clicker' : l.cat;
       const ck = String(rub).toUpperCase().trim();
       const c = cats[ck] = cats[ck] || {label:rub, qty:0, ca:0, prods:{}};
       const p = prods[l.key] = prods[l.key] || {label:l.label, cat:l.cat, qty:0, ca:0};
       p.qty += l.qty; p.ca += l.ca; c.qty += l.qty; c.ca += l.ca;
-      const rapide = l.key.startsWith('n') && /\d\s*€$/.test(String(l.label));
+      const rapide = l.key.startsWith('n') && / — modèle non précisé$/.test(String(l.label));
       const cp = c.prods[l.key] = c.prods[l.key] || {label: rapide ? 'Modèle non précisé (vente rapide)' : l.label, qty:0, ca:0};
       cp.qty += l.qty; cp.ca += l.ca;
     }));
@@ -12024,7 +12039,7 @@ function renderTopProduits(el, actions) {
       if(!def){ rows.push(r); return; }
       const g = groupes[def.id] = groupes[def.id] || {label:def.label, cat:'', qty:0, ca:0, sous:[], groupe:def.id};
       g.qty += r.qty; g.ca += r.ca;
-      const rapide = k.startsWith('n') && /\d\s*€$/.test(String(r.label));
+      const rapide = k.startsWith('n') && / — modèle non précisé$/.test(String(r.label));
       g.sous.push({...r, label: rapide ? 'Modèle non précisé (vente rapide)' : r.label});
     });
     Object.values(groupes).forEach(g => { g.sous.sort((a,b) => b.qty - a.qty || b.ca - a.ca); rows.push(g); });
@@ -12056,7 +12071,7 @@ function renderTopProduits(el, actions) {
   el.innerHTML = `
     <div class="card">
       <div class="card-title" style="font-size:16px;margin-bottom:14px;">🏆 Meilleures ventes — Marché</div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Source : tickets de Caisse Marché. Chaque produit est compté une seule fois, dans sa catégorie actuelle du catalogue. « Autre 1€ » = Boule de Noël (déstockage), « Autre 7€ » = Baguette magique. Commandes et acomptes exclus.</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Source : tickets de Caisse Marché. Chaque produit est compté une seule fois, dans sa catégorie actuelle du catalogue. « Autre 1€ » = Boule de Noël (déstockage), « Autre 7€ » = Baguette magique. Commandes et acomptes exclus. Montants réellement encaissés : remises et promos de la caisse déduites.</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:14px;">📅 Données ${periodeTexte}</div>
       ${topBoutonsSource(rafraichir)}
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
