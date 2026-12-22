@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.54 ✅ (Top produits : promos déduites)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.55 ✅ (promos déduites de leur seule catégorie)</div>
     </div>
   </nav>
 
@@ -11858,13 +11858,23 @@ function topNomPropre(n){ return String(n||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/, ''
 // réparties sur les articles de la catégorie concernée, pour que les montants soient ceux réellement encaissés
 function topFacteursPromo(t){
   const items = t.items || [], D = Number(t.promosDiscount)||0, f = new Map();
-  if(D <= 0) return f;
+  if(D <= 0 || !items.length) return f;
   const pu = it => (it.prixCustom != null ? Number(it.prixCustom) : Number(it.price)) || 0;
-  const cats = new Set((t.promosApplied||[]).map(pa => (items.find(it => it.name === pa.name)||{}).categorie).filter(Boolean));
-  let cibles = items.filter(it => cats.has(it.categorie));
-  if(!cibles.length) cibles = items;
-  const base = cibles.reduce((a, it) => a + pu(it)*(Number(it.qty)||0), 0);
-  if(base > 0) cibles.forEach(it => f.set(it, Math.max(0, (base - D) / base)));
+  const base = it => pu(it) * (Number(it.qty)||0);
+  const norm = x => String(x||'').toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
+  const remise = new Map(items.map(it => [it, 0]));
+  const repartir = (cibles, montant) => { const tot = cibles.reduce((a, it) => a + base(it), 0); if(tot <= 0) return false; cibles.forEach(it => remise.set(it, remise.get(it) + montant * base(it) / tot)); return true; };
+  let reste = D;
+  (t.promosApplied||[]).forEach(pa => {
+    const m = Number(pa.price)||0; if(m <= 0) return;
+    // chaque promo de la caisse (minimaux, figurine, hueforge, porteclefs3…) ne touche que sa catégorie
+    const cle = norm(String(pa.rule||'').replace(/\d+/g,''));
+    let cibles = cle ? items.filter(it => { const c = norm(it.categorie); return c && (c === cle || c.includes(cle) || cle.includes(c)); }) : [];
+    if(!cibles.length){ const cat = (items.find(it => it.name === pa.name)||{}).categorie; if(cat) cibles = items.filter(it => it.categorie === cat); }
+    if(cibles.length && repartir(cibles, Math.min(m, reste))) reste -= Math.min(m, reste);
+  });
+  if(reste > 0.005) repartir(items, reste);
+  items.forEach(it => { const bb = base(it); if(bb > 0 && remise.get(it) > 0) f.set(it, Math.max(0, (bb - remise.get(it)) / bb)); });
   return f;
 }
 function topLignesTicket(it, facteur){
