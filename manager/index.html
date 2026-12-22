@@ -958,10 +958,11 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
           ⬇️ Importer
         </button>
       </div>
+      <button onclick="document.getElementById('jarvis-text-open').click()" style="width:100%;margin-bottom:6px;padding:6px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-size:10px;font-family:'Exo 2',sans-serif;">💬 Jarvis écrit (conseils)</button>
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.58 ✅ (tuile Commandes)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.59 ✅ (bouton Jarvis en direct)</div>
     </div>
   </nav>
 
@@ -4786,7 +4787,7 @@ const CMD_ETAPES = [['impression','Impression'],['montage','Montage'],['livraiso
 const CMD_FILTRES = [['impression','En cours'],['montage','Montage'],['livraison','À livrer'],['livree','Livrées'],['annulee','Annulées']];
 const CMD_TYPES = [['particulier','Particulier'],['pro','Pro'],['partenaire','Partenaire']];
 const CMD_ETATS = ['À faire','En cours','OK'];
-let _cmdFiltre = 'impression', _cmdSel = null;
+let _cmdFiltre = 'impression', _cmdSel = null, _cmdFormId = 0;
 function cmdListe(){ if(!Array.isArray(db.commandes)) db.commandes = []; return db.commandes; }
 function cmdNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
 function cmdPartenaires(){
@@ -4953,7 +4954,7 @@ function cmdPlateauRetirer(id, k){
   c.plateaux.splice(k, 1); cmdSuivreEtape(c); _cmdFiltre = c.etape; cmdSauver(c);
 }
 function cmdFormulaire(id){
-  const c = id ? cmdTrouverId(id) : null, v = k => mqEsc(c ? (c[k] ?? '') : '');
+  const c = id ? cmdTrouverId(id) : null, v = k => mqEsc(c ? (c[k] ?? '') : ''); _cmdFormId = c ? c.id : 0;
   const clients = [...new Set([...cmdPartenaires(), ...cmdListe().map(x => x.client).filter(Boolean)])];
   const cats = [...new Set((db.products||[]).map(p => p.categorie).filter(Boolean))].sort((a,b) => a.localeCompare(b,'fr'));
   openModal(`
@@ -27853,7 +27854,7 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
    Le rond jaune du menu reste fixe. Ne touche ni aux données ni au code de Jarvis. */
 (function(){
   'use strict';
-  var KEY='fath3d_float_pos_v1', IDS={'jarvis-text-open':'jarvis','fsync-pill':'sync'};
+  var KEY='fath3d_float_pos_v1', IDS={'jarvis-text-open':'jarvis','fsync-pill':'sync','jl-lanceur':'jarvisDirect'};
   function mobile(){ return window.innerWidth<=760; }
   function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ return {}; } }
   function save(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){} }
@@ -27913,7 +27914,7 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
   window.FathFloat={ reset:function(){ save({}); applyAll(); } };
   var tries=0, iv=setInterval(function(){
     Object.keys(IDS).forEach(function(i){ var e=document.getElementById(i); if(e) attach(e); });
-    if(++tries>60||(document.getElementById('jarvis-text-open')&&document.getElementById('fsync-pill')&&tries>4)) clearInterval(iv);
+    if(++tries>60||(document.getElementById('jarvis-text-open')&&document.getElementById('fsync-pill')&&document.getElementById('jl-lanceur')&&tries>4)) clearInterval(iv);
   },400);
   window.addEventListener('resize',applyAll);
 })();
@@ -27939,6 +27940,10 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
 @media (max-width:600px){#jl .ligne{gap:5px}#jl .nom{flex-basis:100%}#jl .ligne button{padding:8px 6px;min-width:36px;font-size:15px}#jl .qte{width:42px;padding:8px 2px}#jl .prix{width:50px;padding:8px 2px}#jl input[type=number]{-moz-appearance:textfield;appearance:textfield}#jl input[type=number]::-webkit-inner-spin-button{display:none}}
 #jl-barre{position:fixed;left:8px;right:8px;bottom:76px;margin:0 auto;width:fit-content;z-index:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:#000;border:2px solid #ffe500;border-radius:14px;padding:8px;box-shadow:0 4px 18px rgba(0,0,0,.6)}#jl-barre b{color:#44cc88}#jl-barre button{background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:8px 12px;min-height:44px;font:inherit;cursor:pointer;touch-action:none;user-select:none}#jl-barre button.actif{background:#44cc88;color:#000}#jl-barre b{flex:1 0 100%;text-align:center}#jl-barre [hidden]{display:none}
 #jl-dit p{margin-top:6px!important}#jl-dit{max-height:180px;overflow:auto}
+#jarvis-text-open{display:none!important}
+#jl-lanceur{position:fixed;right:18px;bottom:18px;z-index:2147482000;display:flex;align-items:center;gap:8px;border:2px solid #ffe500;border-radius:999px;padding:10px 16px;background:#000;color:#ffe500;font:800 15px/1 'Exo 2',system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.5);cursor:pointer}
+#jl-lanceur svg{width:20px;height:20px;flex:none}#jl-lanceur[hidden]{display:none!important}
+@media (max-width:760px){#jl-lanceur{right:12px;bottom:12px;width:52px;height:52px;padding:0;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#jl-lanceur span{display:none}#jl-lanceur svg{width:24px;height:24px}}
 </style>
 <script>
 /* ===== JARVIS EN DIRECT (v3.44) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
@@ -28001,6 +28006,37 @@ function garder() { try { localStorage.setItem(MEMO, JSON.stringify({mode: S.mod
 // Un produit supprimé du catalogue entre-temps ne doit pas bloquer l'écran.
 function nettoyer() { const ok = l => l.rapide || produit(l.id); for (const k in S.lignes) S.lignes[k] = S.lignes[k].filter(ok); S.attente.forEach(t => { t.lignes = t.lignes.filter(ok); }); S.attente = S.attente.filter(t => t.lignes.length); }
 const lignes = () => S.lignes[S.mode];
+// Ticket commencé à la main dans la caisse : Jarvis le reprend tel quel (mêmes articles, prix modifiés, offerts).
+const MARQUES_OK = new Set(['_isLibre', '_isPack', '_isMinimauUnite', '_isQuickSale', '_quickSaleKey', '_quickSaleDetailed', '_prixCatalogue', '_offert', '_jarvis']);
+function depuisCaisse(cart) {
+  const ls = [];
+  for (const it of cart) {
+    const q = entier(it.qty, 1); if (q === null) return null;
+    if (Object.keys(it).some(k => k.startsWith('_') && !MARQUES_OK.has(k)) || it._quickSaleDetailed) return null;
+    let l;
+    if (it._isLibre) l = {rapide: {libre: true, nom: String(it.name || '').replace(/^🖊️\s*/u, '').trim() || 'ARTICLE LIBRE', prix: Number(it.price) || 0}};
+    else if (it._isPack) l = {rapide: {categorie: 'Minimaux', prix: 5, pack: true}};
+    else if (it._isMinimauUnite) l = {rapide: {categorie: 'Minimaux', prix: 2}};
+    else if (it._isQuickSale) l = {rapide: {categorie: it.categorie, prix: Number(it._prixCatalogue ?? it.price)}};
+    else if (Number(it.id) > 0 && produit(it.id)) l = {id: Number(it.id)};
+    else return null;
+    l.qte = q; l.vu = true; l.entendu = 'saisi à la main';
+    if (it._offert) l.offert = true;
+    else if (it.prixCustom !== undefined) l.prix = Number(it.prixCustom) || 0;
+    else if (l.rapide && !l.rapide.libre && Number(it.price) !== l.rapide.prix) l.prix = Number(it.price) || 0;
+    ls.push(l);
+  }
+  return ls;
+}
+function reprendreCaisse() {
+  const ls = depuisCaisse(caisseCart); if (!ls || !ls.length) return null;
+  let attente = null;
+  if (S.lignes.caisse.length) { S.attente.push({num: S.numTicket++, lignes: S.lignes.caisse, paiement: S.paiement}); attente = S.attente.at(-1).num; }
+  S.lignes.caisse = []; S.paiement = null; S.mode = 'caisse';
+  for (const l of ls) { if (l.rapide) l.id = idRapide(); S.lignes.caisse.push(l); }
+  caisseCart = []; garder();
+  return {repris: ls.length, attente};
+}
 
 // Même format de ligne que la caisse : un article offert est à 0 € et ne compte pas dans les promos.
 function articles(ls) {
@@ -28373,7 +28409,12 @@ Object.assign(ACTIONS, CMD_ACTIONS);
 function executer(nom, args) {
   if (!Object.hasOwn(ACTIONS, nom)) return {ok: false, erreur: 'action interdite'};
   // Une vente ou un inventaire dicté depuis une autre page : on revient sur l'écran de Jarvis pour le voir.
-  if (!document.getElementById('jl') && !SANS_ECRAN.has(nom)) { if (currentPage === 'pos' && caisseCart.length) return {ok: false, erreur: "un ticket est en cours dans la caisse, le terminer d'abord"}; navigate('jarvisDirect'); }
+  let repris = null;
+  if (!document.getElementById('jl') && !SANS_ECRAN.has(nom)) {
+    if (currentPage === 'pos' && caisseCart.length && !(repris = reprendreCaisse())) return {ok: false, erreur: "un ticket est en cours dans la caisse avec un article que Jarvis ne sait pas reprendre : le terminer à la main d'abord"};
+    navigate('jarvisDirect');
+  }
+  if (repris) { S.message = ''; const r = ACTIONS[nom](args || {}); afficher(); return {...r, ticket_repris: "le ticket commencé à la main dans la caisse a été repris" + (repris.attente ? ', ton ticket précédent est en attente n° ' + repris.attente : '')}; }
   S.message = ''; const r = ACTIONS[nom](args || {}); afficher(); return r;
 }
 
@@ -28529,11 +28570,13 @@ function configuration() {
 }
 
 /* ---------- Liaison directe ---------- */
-let ws = null, pret = false, libre = false, appui = false, micCtx = null, flux = null, sonCtx = null, suite = 0, sources = new Set(), dernier = 0, minuteur = null, ditP = {}, ecranChange = false, session = 0;
+let ws = null, pret = false, libre = lireLocal('fath3d_jarvis_libre') === '1', contexte = null, appui = false, micCtx = null, flux = null, sonCtx = null, suite = 0, sources = new Set(), dernier = 0, minuteur = null, ditP = {}, ecranChange = false, session = 0;
 const envoyer = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-function etat(t, err) { const e = $('etat'); if (e) { e.textContent = t; e.className = err ? 'ko' : ''; } barre(); }
+function etat(t, err) { const e = $('etat'); if (e) { e.textContent = t; e.className = err ? 'ko' : ''; } else if (err || /^Arrêté|coupée/.test(t)) showToast('Jarvis : ' + t, !err); barre(); }
 // Petite barre toujours visible quand le micro reste ouvert sur une autre page.
+function bouton() { const b = document.getElementById('jl-lanceur'); if (b) b.hidden = !!(ws || flux) || (typeof currentPage !== 'undefined' && currentPage === 'jarvisDirect'); }
 function barre() {
+  bouton();
   let b = document.getElementById('jl-barre'); const oui = !!(ws || flux) && !$('etat');
   if (!oui) { b?.remove(); return; }
   if (!b) {
@@ -28577,7 +28620,8 @@ function jouer(data) {
 function silence() { sources.forEach(s => { try { s.stop(); } catch (_) {} }); sources.clear(); suite = 0; }
 
 function recevoir(m) {
-  if (m.setupComplete) { pret = true; dernier = Date.now(); if ($('parler')) $('parler').disabled = false; etat(libre ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); }
+  if (m.setupComplete) { pret = true; dernier = Date.now(); if ($('parler')) $('parler').disabled = false; etat(libre ? 'Jarvis t\'écoute' : 'Jarvis est prêt');
+    if (contexte) { envoyer({clientContent: {turns: [{role: 'user', parts: [{text: '[' + contexte.texte + ']'}]}], turnComplete: contexte.repondre}}); contexte = null; } }
   if (m.toolCall) {
     dernier = Date.now();
     const functionResponses = (m.toolCall.functionCalls || []).map(f => { let r; try { r = executer(f.name, f.args); } catch (_) { r = {ok: false, erreur: 'demande illisible'}; } return {id: f.id, name: f.name, response: r}; });
@@ -28593,17 +28637,19 @@ function recevoir(m) {
   }
   if (m.goAway) etat('Google va couper la conversation : redémarre Jarvis', true);
 }
-async function demarrer() {
-  const saisie = $('cle').value.trim(), cle = saisie || lireLocal(CLE); if (!cle) { montrerCle(true); etat("Colle d'abord ta clé Google", true); $('cle').focus(); return; }
+async function demarrer(ctx) {
+  const saisie = ($('cle') ? $('cle').value : '').trim(), cle = saisie || lireLocal(CLE);
+  if (!cle) { if (!$('cle')) navigate('jarvisDirect'); montrerCle(true); etat("Colle d'abord ta clé Google", true); $('cle')?.focus(); return; }
   arreter(); const moi = ++session; if (saisie) { try { localStorage.setItem(CLE, saisie); } catch (_) {} $('cle').value = ''; }
-  montrerCle(false); $('connecter').disabled = true; etat('Connexion…');
+  suivre = !$('etat'); contexte = ctx && ctx.texte ? ctx : null;   // lancé depuis une autre page : le micro suit Pat de page en page
+  montrerCle(false); if ($('connecter')) $('connecter').disabled = true; etat('Connexion…');
   // Un seul micro à la fois : l'ancienne écoute « Jarvis » s'arrête.
   try { if (window.JarvisVoice7 && JarvisVoice7.getState().desiredOn) await JarvisVoice7.turnOff('Jarvis en direct'); } catch (_) {}
   if (moi !== session) return;
   if (window._vocalListening || window._ivListening || (window.JarvisMicrophoneArbiter7 && !JarvisMicrophoneArbiter7.acquire(PROPRIO))) { arreter(); etat('Le micro est déjà pris par une autre page vocale', true); return; }
   try { sonCtx = new AudioContext(); await sonCtx.resume(); await ouvrirMicro(moi); if (moi !== session) return; }
   catch (e) { if (moi !== session) return; arreter(); etat(e.name === 'NotAllowedError' ? 'Micro refusé : autorise-le pour ce site' : e.name === 'NotFoundError' ? 'Aucun micro trouvé sur cet appareil' : 'Le micro ne démarre pas (' + e.name + ')', true); return; }
-  $('stop').disabled = false;
+  if ($('stop')) $('stop').disabled = false;
   const s = ws = new WebSocket(URL_WS + encodeURIComponent(cle)); let file = Promise.resolve();
   s.onopen = () => envoyer(configuration());
   s.onmessage = e => { file = file.then(async () => { const t = typeof e.data === 'string' ? e.data : await e.data.text(); if (s === ws) recevoir(JSON.parse(t)); }).catch(() => {}); };
@@ -28619,16 +28665,16 @@ function arreter() {
   if (s) s.close(1000); flux?.getTracks().forEach(t => t.stop()); flux = null;
   if (micCtx) micCtx.close(); if (sonCtx) sonCtx.close(); micCtx = sonCtx = null;
   if (window.JarvisMicrophoneArbiter7 && JarvisMicrophoneArbiter7.getState().owner === PROPRIO) JarvisMicrophoneArbiter7.release(PROPRIO);
-  suivre = false; barre(); if (!$('etat')) return;
+  suivre = false; contexte = null; barre(); if (!$('etat')) return;
   $('connecter').disabled = false; $('stop').disabled = true; $('parler').disabled = true; $('parler').classList.remove('actif'); $('parler').textContent = 'Reste appuyé et parle'; etat('Jarvis est arrêté');
 }
-function montrerCle(oui) { $('bloc-cle').hidden = !oui; $('changer').hidden = oui; }
+function montrerCle(oui) { if (!$('bloc-cle')) return; $('bloc-cle').hidden = !oui; $('changer').hidden = oui; }
 function signalerEcran() { if (ecranChange) { ecranChange = false; envoyer({clientContent: {turns: [{role: 'user', parts: [{text: "[Écran modifié à la main, ne réponds pas] " + JSON.stringify(resume())}]}], turnComplete: false}}); } }
 function parler(oui) {
   if (libre || !pret || appui === oui) return; appui = oui; barre(); if ($('parler')) { $('parler').classList.toggle('actif', oui); $('parler').textContent = oui ? 'Je t\'écoute…' : 'Reste appuyé et parle'; }
   if (oui) { silence(); signalerEcran(); } else envoyer({realtimeInput: {audioStreamEnd: true}});
 }
-function choisir(l) { if (appui) parler(false); if (libre && !l) envoyer({realtimeInput: {audioStreamEnd: true}}); libre = l; $('libre').className = l ? 'on' : ''; $('ptt').className = l ? '' : 'on'; $('parler').hidden = l; if (pret) { dernier = Date.now(); etat(l ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); } }
+function choisir(l) { if (appui) parler(false); if (libre && !l) envoyer({realtimeInput: {audioStreamEnd: true}}); libre = l; try { localStorage.setItem('fath3d_jarvis_libre', l ? '1' : '0'); } catch (_) {} $('libre').className = l ? 'on' : ''; $('ptt').className = l ? '' : 'on'; $('parler').hidden = l; if (pret) { dernier = Date.now(); etat(l ? 'Jarvis t\'écoute' : 'Jarvis est prêt'); } }
 
 window.addEventListener('blur', () => parler(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden && (ws || flux)) { arreter(); etat('Arrêté : la page n\'était plus à l\'écran'); } });
@@ -28656,7 +28702,7 @@ function page(el, actions) {
   if (actions) actions.innerHTML = ''; el.innerHTML = PAGE; ditP = {}; suivre = false; barre();
   montrerCle(!lireLocal(CLE));
   $('changer').onclick = () => { montrerCle(true); $('cle').focus(); };
-  $('connecter').onclick = demarrer; $('stop').onclick = arreter; $('libre').onclick = () => choisir(true); $('ptt').onclick = () => choisir(false);
+  $('connecter').onclick = () => demarrer(); $('stop').onclick = arreter; $('libre').onclick = () => choisir(true); $('ptt').onclick = () => choisir(false);
   const b = $('parler');
   b.onpointerdown = e => { try { b.setPointerCapture(e.pointerId); } catch (_) {} parler(true); };
   b.onpointerup = b.onpointercancel = () => parler(false);
@@ -28668,7 +28714,35 @@ function page(el, actions) {
   if (ws) { $('connecter').disabled = true; $('stop').disabled = false; $('parler').disabled = !pret; etat(pret ? (libre ? "Jarvis t'écoute" : 'Jarvis est prêt') : 'Connexion…'); }
   afficher();
 }
-window.JarvisDirect = Object.freeze({page, quitter() { if (!(ws || flux || sonCtx)) return; if (suivre && !['vocal', 'inventaireVocal'].includes(currentPage)) setTimeout(barre); else arreter(); }});
+// Bouton en bas à droite : Jarvis prend la relève là où Pat est (ticket de caisse, bon de commande ouvert…).
+function lancer() {
+  if (ws || flux) return;
+  if (!lireLocal(CLE)) { navigate('jarvisDirect'); return; }
+  const titre = (typeof pageTitles !== 'undefined' && pageTitles[currentPage]) || currentPage;
+  if (currentPage === 'pos' && caisseCart.length) {
+    const r = reprendreCaisse();
+    if (!r) { showToast("Ce ticket a un article que Jarvis ne sait pas reprendre : termine-le à la main", false); return; }
+    navigate('jarvisDirect');
+    demarrer({repondre: true, texte: 'Pat a commencé ce ticket à la main dans la caisse et te le passe. Il est sur ton écran : ' + JSON.stringify(resume()) + (r.attente ? '. Le ticket que tu avais déjà est en attente n° ' + r.attente : '') + ". Dis en une phrase courte que tu as repris le ticket, puis écoute la suite"});
+    return;
+  }
+  if (document.getElementById('cf-client') && document.getElementById('modal-overlay')?.classList.contains('open')) {   // bon de commande ouvert à l'écran
+    const id = _cmdFormId, rempli = ['client', 'produit'].some(k => document.getElementById('cf-' + k).value.trim());
+    let c = null;
+    if (rempli) { cmdEnregistrer(id); c = cmdTrouverId(_cmdSel); } else { if (id) c = cmdTrouverId(id); closeModal(); }
+    demarrer({repondre: true, texte: c
+      ? 'Pat a commencé à la main le bon de commande n° ' + c.num + ', il est enregistré : ' + JSON.stringify(cmdResume(c)) + ". Complète-le avec lui : demande ce qui manque (date, lieu, prix, plateaux) et utilise modifier_commande et ajouter_plateaux_commande. Ne recrée pas la commande"
+      : 'Pat veut créer une nouvelle commande : demande-lui pour qui et quel produit, puis le reste'});
+    return;
+  }
+  demarrer({repondre: false, texte: 'Pat t\'a lancé depuis la page « ' + titre + ' ». Ne réponds pas à ce message'});
+}
+(function () {
+  const b = document.createElement('button'); b.id = 'jl-lanceur'; b.type = 'button'; b.title = 'Jarvis en direct : prend la relève ici'; b.setAttribute('aria-label', 'Jarvis en direct');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2m0 3a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/></svg><span>Jarvis</span>';
+  b.onclick = lancer; document.body.append(b); bouton();
+})();
+window.JarvisDirect = Object.freeze({page, lancer, quitter() { bouton(); if (!(ws || flux || sonCtx)) return; if (suivre && !['vocal', 'inventaireVocal'].includes(currentPage)) setTimeout(barre); else arreter(); }});
 })();
 </script>
 
