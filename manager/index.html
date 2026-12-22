@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.51 ✅ (Panier 6€ compté dans Clicker)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.52 ✅ (Panier 6€ et Fidget comptés dans Clicker)</div>
     </div>
   </nav>
 
@@ -11851,7 +11851,7 @@ const TOP_GROUPES = [
   {id:'clicker', label:'CLICKER — tous modèles', test:r => topEstClicker(r.label, r.cat)}
 ];
 // Clicker = nom en « CLICKER… » ou produit du Panier 6€ (ce sont tous des clickers, dit Pat)
-function topEstClicker(label, cat){ return /^CLI?C?KER\b/i.test(String(label||'')) || /^PANIER\s*6\s*€?$/i.test(String(cat||'').trim()); }
+function topEstClicker(label, cat){ return /^CLI?C?KER\b/i.test(String(label||'')) || /^(PANIER\s*6\s*€?|FIDGET)$/i.test(String(cat||'').trim()); }
 function topNomPropre(n){ return String(n||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').replace(/\s*\[.*\]\s*$/, '').trim(); }
 function topLignesTicket(it){
   const qty = Number(it.qty)||0, prix = Number(it.price)||0;
@@ -11861,6 +11861,8 @@ function topLignesTicket(it){
   const parId = it.id > 0 ? prods.find(p => p.id === it.id) : null;
   const deProduit = (p, q) => ({key:'p'+p.id, label:p.name, cat:p.categorie||'Autre', qty:q, ca:q*prix});
   if(parId) return [deProduit(parId, qty)];
+  // Produit retiré du catalogue depuis : on le rattache au produit du même nom s'il n'y en a qu'un (ex. CHAMPIGNION Fidget -> CHAMPIGNION Panier 6€)
+  if(it.id > 0 && nom){ const memeNom = prods.filter(p => String(p.name||'').trim().toUpperCase() === nom.toUpperCase()); if(memeNom.length === 1) return [deProduit(memeNom[0], qty)]; }
   if(/^autre\s*1\s*€$/i.test(nom) || /^boule\s+no[eë]l$/i.test(nom)) return [{key:'boule1', label:'BOULE DE NOËL (déstockage 1 €)', cat:'Autre', qty, ca:qty*prix}];
   if(/^autre\s*7\s*€$/i.test(nom)){ const bag = prods.find(p => /^BAGUETTE MAGIQUE$/i.test(p.name||'')); if(bag) return [deProduit(bag, qty)]; }
   // « Hueforge 15€ [GOKU, TORTANK, ...] » : un nom par pièce vendue -> on rattache chaque pièce à son produit
