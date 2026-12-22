@@ -962,7 +962,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.59 ✅ (bouton Jarvis en direct)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.60 ✅ (bouton Jarvis à gauche sur téléphone)</div>
     </div>
   </nav>
 
@@ -27943,7 +27943,7 @@ métier lue automatiquement et aucune fonction d'exécution ne sont présentes.
 #jarvis-text-open{display:none!important}
 #jl-lanceur{position:fixed;right:18px;bottom:18px;z-index:2147482000;display:flex;align-items:center;gap:8px;border:2px solid #ffe500;border-radius:999px;padding:10px 16px;background:#000;color:#ffe500;font:800 15px/1 'Exo 2',system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.5);cursor:pointer}
 #jl-lanceur svg{width:20px;height:20px;flex:none}#jl-lanceur[hidden]{display:none!important}
-@media (max-width:760px){#jl-lanceur{right:12px;bottom:12px;width:52px;height:52px;padding:0;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#jl-lanceur span{display:none}#jl-lanceur svg{width:24px;height:24px}}
+@media (max-width:760px){#jl-lanceur{right:auto;left:12px;bottom:12px;width:46px;height:46px;padding:0;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#jl-lanceur span{display:none}#jl-lanceur svg{width:24px;height:24px}}
 </style>
 <script>
 /* ===== JARVIS EN DIRECT (v3.44) : dictée caisse, inventaire, réassort. Rien n'est enregistré sans le bouton. ===== */
