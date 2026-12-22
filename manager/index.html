@@ -961,7 +961,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.56 ✅ (tickets calés, marchés « Fait » auto, défilement)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.57 ✅ (commandes clients)</div>
     </div>
   </nav>
 
@@ -1646,6 +1646,7 @@ const pageTitles = {
   suggestionImpression: 'Suggestion Impression',
   planningImpression: 'Planning Impression',
   planningJour: 'Planning Jour',
+  commandes: 'Commandes clients',
   inventaire: 'Inventaire',
   inventaireVocal: 'Inventaire Vocal',
   ventes2026: 'Ventes 2026', recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
@@ -1676,6 +1677,7 @@ const DEFAULT_NAV = [
   {page:'depenses',     icon:'💸', label:'Dépenses',            section:'Finances'},
   {page:'marches',      icon:'🏪', label:'Marchés',             section:'Planning'},
   {page:'planningJour', icon:'📅', label:'Planning Jour',       section:'Planning'},
+  {page:'commandes',    icon:'📦', label:'Commandes clients',   section:'Planning'},
   {page:'checklistMarche', icon:'✅', label:'Check-list Marché',    section:'Planning'},
   {page:'comm',         icon:'📣', label:'Comm & Réseaux',      section:'Réseaux'},
   {page:'stats',        icon:'📈', label:'Statistiques',        section:'Stats'},
@@ -2023,6 +2025,7 @@ function renderBase(page) {
     case 'urssaf': renderURSSAF(content, actions); break;
     case 'marches': renderMarches(content, actions); break;
     case 'planningJour': renderPlanningJour(content, actions); break;
+    case 'commandes': renderCommandes(content, actions); break;
     case 'checklistMarche': renderChecklistMarche(content, actions); break;
     case 'boutiques': renderBoutiques(content, actions); break;
     case 'trophees': renderTrophees(content, actions); break;
@@ -4774,6 +4777,244 @@ function commTestNotif(){
 /* =================== FIN MODULE COMM & RÉSEAUX =================== */
 
 // ===================== BLOC-NOTES =====================
+// ===================== COMMANDES CLIENTS (bons de commande) =====================
+// Un bon de commande : client, livraison, prix, fiche produit et production plateau par plateau.
+// Rien n'est encaissé ici : l'argent reste dans Acomptes / Caisse, donc le livre des recettes et l'URSSAF ne bougent pas.
+// Une commande n'est jamais supprimée : elle peut être annulée puis rétablie.
+const CMD_ETAPES = [['impression','Impression'],['montage','Montage'],['livraison','À livrer'],['livree','Livrée']];
+const CMD_FILTRES = [['impression','En cours'],['montage','Montage'],['livraison','À livrer'],['livree','Livrées'],['annulee','Annulées']];
+const CMD_TYPES = [['particulier','Particulier'],['pro','Pro'],['partenaire','Partenaire']];
+const CMD_ETATS = ['À faire','En cours','OK'];
+let _cmdFiltre = 'impression', _cmdSel = null;
+function cmdListe(){ if(!Array.isArray(db.commandes)) db.commandes = []; return db.commandes; }
+function cmdNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
+function cmdPartenaires(){
+  const l = [...Object.values(BOUTIQUE_NAMES), 'La Créatique', ...(typeof boutiquesExtra === 'function' ? boutiquesExtra().map(b => b.nom) : [])].filter(Boolean);
+  return l.filter((n,k) => l.findIndex(x => cmdNorm(x) === cmdNorm(n)) === k);
+}
+function cmdEstPartenaire(nom){ const n = cmdNorm(nom); return !!n && cmdPartenaires().some(p => cmdNorm(p) === n); }
+function cmdNomPartenaire(nom){ const n = cmdNorm(nom); return cmdPartenaires().find(p => cmdNorm(p) === n) || nom; }
+function cmdDureeTexte(m){ m = Math.round(Number(m)||0); if(!m) return '—'; return m >= 60 ? Math.floor(m/60)+' h'+(m%60 ? ' '+String(m%60).padStart(2,'0') : '') : m+' min'; }
+// « 5h », « 5 h 30 », « 1h35 », « 90 », « 15 min » -> minutes
+function cmdDureeMinutes(s){
+  const t = String(s||'').toLowerCase().replace(',', '.').trim(); if(!t) return 0;
+  let m = t.match(/^(\d+(?:\.\d+)?)\s*h(?:eures?)?\s*(\d{1,2})?\s*(?:min)?$/); if(m) return Math.round(parseFloat(m[1])*60 + (m[2] ? +m[2] : 0));
+  m = t.match(/^(\d+)\s*(?:min(?:utes?)?)?$/); if(m) return +m[1];
+  return 0;
+}
+function cmdCouleurHex(nom){
+  const n = cmdNorm(nom), p = [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors||[])].find(c => cmdNorm(c.name) === n);
+  return p && p.hex ? p.hex : '';
+}
+function cmdNumero(){
+  const an = todayISO().slice(0,4), max = cmdListe().filter(c => String(c.num||'').startsWith(an+'-')).reduce((a,c) => Math.max(a, parseInt(String(c.num).slice(5))||0), 0);
+  return an + '-' + String(max+1).padStart(3,'0');
+}
+function cmdNouvelleId(){ let id = Date.now(); while(cmdListe().some(c => c.id === id)) id++; return id; }
+function cmdCreer(champs){
+  const c = Object.assign({id: cmdNouvelleId(), num: cmdNumero(), cree: todayISO(), client:'', typeClient:'particulier', contact:'', date:'', heure:'', lieu:'', prix:null, acompte:null, produit:'', categorie:'', notes:'', plateaux:[], etape:'impression'}, champs||{});
+  if(cmdEstPartenaire(c.client)){ c.client = cmdNomPartenaire(c.client); c.typeClient = 'partenaire'; }
+  c.majLe = Date.now(); cmdListe().push(c); return c;
+}
+// La commande passe seule en Montage quand tous ses plateaux sont OK (et revient en Impression si l'un ne l'est plus)
+function cmdSuivreEtape(c){
+  const ps = c.plateaux||[], tous = ps.length > 0 && ps.every(p => p.etat === 2);
+  if(tous && c.etape === 'impression') { c.etape = 'montage'; return 'montage'; }
+  if(!tous && c.etape === 'montage') { c.etape = 'impression'; return 'impression'; }
+  return null;
+}
+function cmdTempsRestant(c){ return (c.plateaux||[]).filter(p => p.etat !== 2).reduce((a,p) => a + (Number(p.duree)||0), 0); }
+function cmdDateTexte(c){
+  if(!c.date) return 'date à fixer';
+  const d = new Date(c.date+'T12:00:00'), j = d.toLocaleDateString('fr-FR', {weekday:'short', day:'2-digit', month:'2-digit'});
+  return j + (c.heure ? ' · ' + c.heure.replace(':', ' h ').replace(/ h 00$/, ' h') : '');
+}
+function cmdEuros(n){ return (n === null || n === undefined || n === '' || isNaN(n)) ? '—' : Number(n).toFixed(2).replace('.', ',') + ' €'; }
+function cmdSauver(c){ if(c) c.majLe = Date.now(); saveData(); if(currentPage === 'commandes') render('commandes'); }
+
+function renderCommandes(el, actions){
+  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="cmdFormulaire()">+ Nouvelle commande</button>`;
+  const l = cmdListe();
+  if(_cmdSel && !l.some(c => c.id === _cmdSel)) _cmdSel = null;
+  const tri = (a,b) => (a.date||'9999') < (b.date||'9999') ? -1 : (a.date||'9999') > (b.date||'9999') ? 1 : (a.heure||'') < (b.heure||'') ? -1 : 1;
+  const vis = l.filter(c => c.etape === _cmdFiltre).sort(_cmdFiltre === 'livree' || _cmdFiltre === 'annulee' ? (a,b) => -tri(a,b) : tri);
+  if(!_cmdSel || !vis.some(c => c.id === _cmdSel)) _cmdSel = vis[0] ? vis[0].id : null;
+  const sel = l.find(c => c.id === _cmdSel);
+  const nb = k => l.filter(c => c.etape === k).length;
+  el.innerHTML = `
+  <style>
+    .cmd-wrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start;padding-bottom:70px}
+    @media(max-width:860px){.cmd-wrap{grid-template-columns:minmax(0,1fr)}}
+    .cmd-panel{border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+    .cmd-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+    .cmd-chip{border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:12px;color:var(--text);cursor:pointer;background:none;font-family:inherit}
+    .cmd-chip.on{border-color:var(--accent);background:var(--accent);color:#000;font-weight:700}
+    .cmd-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer}
+    .cmd-item.on{border-color:var(--accent)}
+    .cmd-item b{display:block}
+    .cmd-item small{color:var(--muted)}
+    .cmd-tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;margin-left:4px;border:1px solid var(--accent);color:var(--accent)}
+    .cmd-tag.g{border-color:var(--border);color:var(--muted)}
+    .cmd-entete{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}
+    .cmd-num{color:var(--muted);font-size:12px}
+    .cmd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+    .cmd-champ{border:1px solid var(--border);border-radius:8px;padding:8px}
+    .cmd-champ label{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+    .cmd-champ div{font-weight:600;word-break:break-word}
+    .cmd-titre{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin:18px 0 8px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .cmd-table{width:100%;border-collapse:collapse}
+    .cmd-table th{color:var(--muted);font-size:11px;text-transform:uppercase;text-align:left;font-weight:600;padding:6px;border-bottom:1px solid var(--border)}
+    .cmd-table td{padding:7px 6px;border-bottom:1px solid var(--border)}
+    .cmd-pastille{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #666;vertical-align:-1px;margin-right:6px}
+    .cmd-etat{border-radius:6px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:none;color:var(--muted);min-width:80px;font-family:inherit}
+    .cmd-etat.e1{border-color:var(--accent);color:var(--accent)}
+    .cmd-etat.e2{background:var(--accent);color:#000;border-color:var(--accent)}
+    .cmd-barre{height:8px;background:#222;border-radius:4px;overflow:hidden;margin:10px 0 4px}
+    .cmd-barre i{display:block;height:100%;background:var(--accent)}
+    .cmd-etapes{display:flex}
+    .cmd-etape{flex:1;text-align:center;font-size:12px;padding:8px 4px;border:1px solid var(--border);color:var(--muted);cursor:pointer;background:none;font-family:inherit}
+    .cmd-etape:first-child{border-radius:8px 0 0 8px}.cmd-etape:last-child{border-radius:0 8px 8px 0}
+    .cmd-etape.fait{color:#000;background:#5a5a5a;border-color:#5a5a5a}
+    .cmd-etape.cours{color:#000;background:var(--accent);border-color:var(--accent);font-weight:800}
+    .cmd-note{color:var(--muted);font-size:12px;margin-top:6px}
+    .cmd-mini{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 5px}
+  </style>
+  <div class="cmd-wrap">
+    <div class="cmd-panel">
+      <div class="cmd-chips">${CMD_FILTRES.map(([k,n]) => `<button class="cmd-chip ${_cmdFiltre===k?'on':''}" onclick="_cmdFiltre='${k}';_cmdSel=null;render('commandes')">${n} (${nb(k)})</button>`).join('')}</div>
+      ${vis.length ? vis.map(c => `<div class="cmd-item ${c.id===_cmdSel?'on':''}" onclick="cmdChoisir(${c.id})"><b>${mqEsc(c.produit||'Sans produit')}</b><small>${mqEsc(c.client||'Client ?')}<span class="cmd-tag ${c.typeClient==='partenaire'?'':'g'}">${(CMD_TYPES.find(t => t[0]===c.typeClient)||CMD_TYPES[0])[1]}</span><br>Livraison ${mqEsc(cmdDateTexte(c))}${c.prix!=null&&c.prix!==''?' · '+cmdEuros(c.prix):''}${c.plateaux&&c.plateaux.length?' · '+c.plateaux.filter(p=>p.etat===2).length+'/'+c.plateaux.length+' plateaux':''}</small></div>`).join('') : `<div class="cmd-note">Aucune commande ici.</div>`}
+      <div class="cmd-note">Rien n'est supprimé : une commande annulée va dans « Annulées » et peut être rétablie. Le bon de commande n'encaisse rien : l'argent reste dans Acomptes et Caisse.</div>
+    </div>
+    <div class="cmd-panel" id="cmd-bon">${sel ? cmdBonHtml(sel) : `<div class="cmd-note">Choisis une commande ou crée-en une avec « + Nouvelle commande ». Tu peux aussi la dicter à Jarvis en direct.</div>`}</div>
+  </div>`;
+}
+function cmdChoisir(id){
+  _cmdSel = id; render('commandes');
+  if(window.innerWidth <= 860){ const b = document.getElementById('cmd-bon'); if(b) b.scrollIntoView({block:'start'}); }
+}
+function cmdBonHtml(c){
+  const ps = c.plateaux||[], ok = ps.filter(p => p.etat === 2).length, reste = cmdTempsRestant(c);
+  const kEtape = CMD_ETAPES.findIndex(e => e[0] === c.etape);
+  const resteEur = (c.prix!=null && c.prix!=='' ) ? Number(c.prix) - (Number(c.acompte)||0) : null;
+  const champ = (lab, val, cls) => `<div class="cmd-champ"><label>${lab}</label><div${cls?' style="color:var(--accent)"':''}>${val}</div></div>`;
+  return `
+    <div class="cmd-entete">
+      <div><div class="cmd-num">Bon de commande n° ${mqEsc(c.num)} · créé le ${mqEsc(c.cree.split('-').reverse().join('/'))}</div><h2 style="font-size:18px;margin-top:2px">${mqEsc(c.produit||'Sans produit')}</h2></div>
+      <div style="text-align:right"><div class="cmd-num">Prix</div><div style="font-size:22px;font-weight:800;color:var(--accent)">${cmdEuros(c.prix)}</div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="cmdFormulaire(${c.id})">✏️ Modifier</button></div>
+    </div>
+    ${c.etape==='annulee' ? `<div class="cmd-note" style="color:var(--danger);font-weight:700;margin-bottom:10px">Commande annulée. <button class="btn btn-secondary btn-sm" onclick="cmdEtape(${c.id},'impression')">Rétablir</button></div>` : ''}
+    <div class="cmd-grid">
+      ${champ('Client', mqEsc(c.client||'—') + ` <span class="cmd-tag ${c.typeClient==='partenaire'?'':'g'}">${(CMD_TYPES.find(t => t[0]===c.typeClient)||CMD_TYPES[0])[1]}</span>`)}
+      ${champ('Contact', mqEsc(c.contact||'—'))}
+      ${champ('Livraison', mqEsc(cmdDateTexte(c)))}
+      ${champ('Lieu', mqEsc(c.lieu||'—'))}
+      ${champ('Acompte versé', cmdEuros(c.acompte))}
+      ${champ('Reste à encaisser', resteEur===null ? '—' : cmdEuros(resteEur), true)}
+    </div>
+    <div class="cmd-titre">Fiche produit</div>
+    <div class="cmd-champ"><div>${mqEsc(c.produit||'—')} ${c.categorie?`<span class="cmd-tag g">${mqEsc(c.categorie)}</span>`:''}</div>
+      ${c.notes ? `<div class="cmd-note" style="color:var(--text);white-space:pre-wrap">${mqEsc(c.notes)}</div>` : `<div class="cmd-note">Pas de notes.</div>`}</div>
+    <div class="cmd-titre"><span>Production</span><button class="btn btn-secondary btn-sm" onclick="cmdPlateauForm(${c.id})">+ Plateau</button></div>
+    ${ps.length ? `<div style="overflow-x:auto"><table class="cmd-table"><thead><tr><th>Plateau</th><th>Couleur</th><th>Durée</th><th>Imprimante</th><th>État</th><th></th></tr></thead><tbody>
+      ${ps.map((p,k) => { const hx = cmdCouleurHex(p.couleur); return `<tr><td>${k+1}${p.nom?' · '+mqEsc(p.nom):''}</td><td>${p.couleur?`<span class="cmd-pastille" style="background:${hx||'transparent'}"></span>${mqEsc(p.couleur)}`:'—'}</td><td>${cmdDureeTexte(p.duree)}</td><td>${mqEsc(p.imprimante||'—')}</td>
+        <td><button class="cmd-etat e${p.etat||0}" onclick="cmdPlateauEtat(${c.id},${k})">${CMD_ETATS[p.etat||0]}</button></td>
+        <td style="white-space:nowrap"><button class="cmd-mini" title="Modifier ce plateau" onclick="cmdPlateauForm(${c.id},${k})">✏️</button><button class="cmd-mini" title="Retirer ce plateau" onclick="cmdPlateauRetirer(${c.id},${k})">✕</button></td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="cmd-barre"><i style="width:${ps.length ? ok/ps.length*100 : 0}%"></i></div>
+      <div class="cmd-note">${ok}/${ps.length} plateaux OK${reste ? ' · reste '+cmdDureeTexte(reste)+" d'impression" : ' · impression terminée'}</div>`
+    : `<div class="cmd-note">Aucun plateau. Ajoute-les avec « + Plateau » ou dicte-les à Jarvis : « pour ${mqEsc(c.produit||'cette commande')}, plateau 1 doré 5 heures, plateau 2 blanc 3 heures ».</div>`}
+    <div class="cmd-titre">Suivi</div>
+    <div class="cmd-etapes">${CMD_ETAPES.map(([k,n],i) => `<button class="cmd-etape ${c.etape==='annulee'?'':i<kEtape?'fait':i===kEtape?'cours':''}" onclick="cmdEtape(${c.id},'${k}')">${n}</button>`).join('')}</div>
+    <div class="cmd-note">La commande passe toute seule en Montage quand tous les plateaux sont OK. Touche une étape pour y mettre la commande.</div>
+    ${c.etape!=='annulee' ? `<div style="margin-top:14px;text-align:right"><button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" onclick="cmdAnnuler(${c.id})">Annuler la commande</button></div>` : ''}`;
+}
+function cmdTrouverId(id){ return cmdListe().find(c => c.id === id); }
+function cmdPlateauEtat(id, k){
+  const c = cmdTrouverId(id); if(!c || !c.plateaux[k]) return;
+  c.plateaux[k].etat = ((c.plateaux[k].etat||0) + 1) % 3;
+  const e = cmdSuivreEtape(c); if(e === 'montage') showToast('Tous les plateaux sont OK : commande passée en Montage ✅', true);
+  _cmdFiltre = c.etape; _cmdSel = c.id; cmdSauver(c);
+}
+function cmdEtape(id, etape){
+  const c = cmdTrouverId(id); if(!c) return;
+  c.etape = etape; _cmdFiltre = etape; _cmdSel = id; cmdSauver(c);
+}
+function cmdAnnuler(id){
+  const c = cmdTrouverId(id); if(!c) return;
+  if(!confirm('Annuler la commande « '+(c.produit||'')+' » de '+(c.client||'?')+' ? Elle restera dans « Annulées » et pourra être rétablie.')) return;
+  c.etape = 'annulee'; _cmdFiltre = 'annulee'; _cmdSel = id; cmdSauver(c);
+}
+function cmdPlateauRetirer(id, k){
+  const c = cmdTrouverId(id); if(!c || !c.plateaux[k]) return;
+  const p = c.plateaux[k];
+  if(!confirm('Retirer le plateau '+(k+1)+(p.nom?' ('+p.nom+')':'')+' de cette commande ?')) return;
+  c.plateaux.splice(k, 1); cmdSuivreEtape(c); _cmdFiltre = c.etape; cmdSauver(c);
+}
+function cmdFormulaire(id){
+  const c = id ? cmdTrouverId(id) : null, v = k => mqEsc(c ? (c[k] ?? '') : '');
+  const clients = [...new Set([...cmdPartenaires(), ...cmdListe().map(x => x.client).filter(Boolean)])];
+  const cats = [...new Set((db.products||[]).map(p => p.categorie).filter(Boolean))].sort((a,b) => a.localeCompare(b,'fr'));
+  openModal(`
+    <div class="modal-title">${c ? '✏️ Bon de commande n° '+mqEsc(c.num) : '📦 Nouvelle commande'}</div>
+    <datalist id="cmd-dl-clients">${clients.map(n => `<option value="${mqEsc(n)}">`).join('')}</datalist>
+    <datalist id="cmd-dl-cats">${cats.map(n => `<option value="${mqEsc(n)}">`).join('')}</datalist>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Client</label><input class="form-input" id="cf-client" list="cmd-dl-clients" value="${v('client')}" placeholder="Nom du client ou de la boutique" oninput="if(cmdEstPartenaire(this.value))document.getElementById('cf-type').value='partenaire'"></div>
+      <div class="form-group"><label class="form-label">Type de client</label><select class="form-input" id="cf-type">${CMD_TYPES.map(([k,n]) => `<option value="${k}" ${(c?c.typeClient:'particulier')===k?'selected':''}>${n}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Contact (téléphone, mail…)</label><input class="form-input" id="cf-contact" value="${v('contact')}"></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Produit</label><input class="form-input" id="cf-produit" value="${v('produit')}" placeholder="Ex : Figurine Lumière"></div>
+      <div class="form-group"><label class="form-label">Catégorie</label><input class="form-input" id="cf-categorie" list="cmd-dl-cats" value="${v('categorie')}"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Date de livraison</label><input type="date" class="form-input" id="cf-date" value="${v('date')}"></div>
+      <div class="form-group"><label class="form-label">Heure</label><input type="time" class="form-input" id="cf-heure" value="${v('heure')}"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Lieu de livraison</label><input class="form-input" id="cf-lieu" value="${v('lieu')}"></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Prix (€)</label><input type="number" step="0.5" min="0" class="form-input" id="cf-prix" value="${v('prix')}"></div>
+      <div class="form-group"><label class="form-label">Acompte versé (€)</label><input type="number" step="0.5" min="0" class="form-input" id="cf-acompte" value="${v('acompte')}"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Notes</label><textarea class="form-input" id="cf-notes" rows="3">${v('notes')}</textarea></div>
+    <div class="cmd-note" style="color:var(--muted);font-size:12px;margin-bottom:10px">Le bon de commande n'encaisse rien. Pour compter un acompte dans tes recettes, passe toujours par 💰 Acompte.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="cmdEnregistrer(${c ? c.id : 0})">Enregistrer</button></div>`);
+}
+function cmdEnregistrer(id){
+  const g = k => document.getElementById('cf-'+k).value.trim(), num = k => { const x = g(k); return x === '' ? null : Math.max(0, parseFloat(x.replace(',', '.'))||0); };
+  const champs = {client: g('client'), typeClient: g('type'), contact: g('contact'), produit: g('produit'), categorie: g('categorie'), date: g('date'), heure: g('heure'), lieu: g('lieu'), prix: num('prix'), acompte: num('acompte'), notes: g('notes')};
+  if(!champs.client && !champs.produit){ showToast('Indique au moins le client ou le produit', false); return; }
+  let c = id ? cmdTrouverId(id) : null;
+  if(c) Object.assign(c, champs); else { c = cmdCreer(champs); }
+  if(cmdEstPartenaire(c.client)) c.client = cmdNomPartenaire(c.client);
+  _cmdFiltre = c.etape; _cmdSel = c.id; closeModal(); cmdSauver(c); showToast('Bon de commande n° '+c.num+' enregistré ✅', true);
+}
+function cmdPlateauForm(id, k){
+  const c = cmdTrouverId(id); if(!c) return; const p = k !== undefined ? c.plateaux[k] : null;
+  const couleurs = [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors||[])].map(x => x.name);
+  const imps = planPrintersVisible().map(x => x.nom);
+  openModal(`
+    <div class="modal-title">${p ? '✏️ Plateau '+(k+1) : '+ Plateau'} — ${mqEsc(c.produit||'commande')}</div>
+    <datalist id="cmd-dl-coul">${couleurs.map(n => `<option value="${mqEsc(n)}">`).join('')}</datalist>
+    <div class="form-group"><label class="form-label">Nom du plateau (facultatif)</label><input class="form-input" id="cp-nom" value="${mqEsc(p?p.nom||'':'')}" placeholder="Ex : Corps, Socle, Yeux"></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Couleur</label><input class="form-input" id="cp-couleur" list="cmd-dl-coul" value="${mqEsc(p?p.couleur||'':'')}"></div>
+      <div class="form-group"><label class="form-label">Durée (ex : 5h, 1h35, 15 min)</label><input class="form-input" id="cp-duree" value="${p&&p.duree?mqEsc(cmdDureeTexte(p.duree).replace(/ /g,'')):''}"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Imprimante</label><select class="form-input" id="cp-imp"><option value="">—</option>${imps.map(n => `<option ${p&&p.imprimante===n?'selected':''}>${mqEsc(n)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="cmdPlateauEnregistrer(${id},${p?k:-1})">Enregistrer</button></div>`);
+}
+function cmdPlateauEnregistrer(id, k){
+  const c = cmdTrouverId(id); if(!c) return;
+  const g = x => document.getElementById('cp-'+x).value.trim();
+  const d = g('duree'), duree = cmdDureeMinutes(d);
+  if(d && !duree){ showToast('Durée non comprise : écris par exemple 5h, 1h35 ou 15 min', false); return; }
+  const champs = {nom: g('nom'), couleur: g('couleur'), duree, imprimante: g('imp')};
+  if(k >= 0 && c.plateaux[k]) Object.assign(c.plateaux[k], champs); else c.plateaux.push(Object.assign({id: Date.now(), etat: 0}, champs));
+  cmdSuivreEtape(c); _cmdFiltre = c.etape; _cmdSel = c.id; closeModal(); cmdSauver(c);
+}
+
 function renderNotes(el, actions) {
   actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="addNote()">+ Nouvelle note</button>`;
   if(!db.notes) db.notes = [];
@@ -17141,7 +17382,7 @@ function closeSidebar() {
 const FSyncCore = (function(){
   'use strict';
   const LOG_KEYS = ['stockHistory','reassortHistory','stockTagLog'];
-  const KEYED_FORCE = ['products','filaments','sales','depenses','marches','ventesMarche','ventesLigne','boutiquesVentes','recettesManuelles','notes','caisseHistory','hfTemplates','acomptes','tachesRecurrentes','reservations','plansLibres','printQueue','reimpressions','boutiquesExtra','comm','planningJobs'];
+  const KEYED_FORCE = ['products','filaments','sales','depenses','marches','ventesMarche','ventesLigne','boutiquesVentes','recettesManuelles','notes','caisseHistory','hfTemplates','acomptes','tachesRecurrentes','reservations','plansLibres','printQueue','reimpressions','boutiquesExtra','comm','planningJobs','commandes'];
   const META = {_del:1,_tm:1};
   // [objet parent ('' = racine), nom du compteur, liste concernée]
   const COUNTERS = [
@@ -27787,7 +28028,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['ouvrir_page', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock']);
+const SANS_ECRAN = new Set(['ouvrir_page', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28006,6 +28247,128 @@ const ACTIONS = {
     const p = produit(produit_id); return p ? {ok: true, nom: p.name, categorie: p.categorie, stock: stockDe(p), prix: p.price} : {ok: false, erreur: 'produit introuvable'};
   },
 };
+/* ---------- Commandes clients (bons de commande) ---------- */
+const CMD_ETAPE_NOM = k => (CMD_ETAPES.find(e => e[0] === k) || (k === 'annulee' ? [k, 'Annulée'] : [k, k]))[1];
+const cmdOuverte = c => c.etape !== 'livree' && c.etape !== 'annulee';
+function cmdResume(c) {
+  return {numero: c.num, client: c.client, type_client: c.typeClient, produit: c.produit, livraison: cmdDateTexte(c), lieu: c.lieu || 'à fixer', etape: CMD_ETAPE_NOM(c.etape),
+    plateaux: (c.plateaux || []).map((p, k) => ({numero: k + 1, nom: p.nom || '', couleur: p.couleur || '', duree: cmdDureeTexte(p.duree), imprimante: p.imprimante || '', etat: CMD_ETATS[p.etat || 0]})),
+    temps_restant: cmdDureeTexte(cmdTempsRestant(c))};
+}
+const cmdCourtes = l => l.map(c => c.num + ' : ' + (c.produit || '?') + ' pour ' + (c.client || '?'));
+function commandeDe(txt) {
+  const l = cmdListe(), t = norm(txt), ouvertes = l.filter(cmdOuverte);
+  if (!t) return {erreur: 'dire de quelle commande il s\'agit', commandes: cmdCourtes(ouvertes)};
+  const n = t.match(/^(?:(\d{4}) )?0*(\d{1,3})$/);
+  let l2 = n ? l.filter(c => parseInt(String(c.num).slice(5)) === +n[2] && (!n[1] || String(c.num).startsWith(n[1]))) : [];
+  if (!l2.length) {
+    const w = mots(txt).length ? mots(txt) : t.split(' ');
+    l2 = l.filter(c => { const m = mots([c.produit, c.client, c.categorie].join(' ')); return w.every(x => m.some(y => y === x || y.startsWith(x) || x.startsWith(y))); });
+  }
+  if (l2.length > 1 && l2.some(cmdOuverte)) l2 = l2.filter(cmdOuverte);
+  if (l2.length === 1) return {c: l2[0]};
+  if (l2.length > 1) return {erreur: 'plusieurs commandes correspondent, demander laquelle', commandes: cmdCourtes(l2)};
+  return {erreur: 'aucune commande ne correspond', commandes: cmdCourtes(ouvertes)};
+}
+function montrerCommande(c) {
+  _cmdFiltre = c.etape; _cmdSel = c.id;
+  if (currentPage === 'commandes') { render('commandes'); return; }
+  if (currentPage === 'pos' && caisseCart.length) return;
+  suivre = true; navigate('commandes');
+}
+const cmdPrix = v => (v === undefined || v === null || v === '' || !isFinite(Number(v)) || Number(v) < 0) ? undefined : Math.round(Number(v) * 100) / 100;
+const cmdHeure = h => { const m = String(h || '').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{0,2})$/); return m && +m[1] < 24 && (+m[2] || 0) < 60 ? m[1].padStart(2, '0') + ':' + String(+m[2] || 0).padStart(2, '0') : undefined; };
+function cmdChamps(a) {
+  const ch = {}, txt = (k, v) => { if (v !== undefined && v !== null && String(v).trim()) ch[k] = String(v).trim(); };
+  txt('client', a.client); txt('contact', a.contact); txt('produit', a.produit); txt('categorie', a.categorie); txt('lieu', a.lieu); txt('notes', a.notes);
+  if (CMD_TYPES.some(t => t[0] === a.type_client)) ch.typeClient = a.type_client;
+  const p = cmdPrix(a.prix), ac = cmdPrix(a.acompte); if (p !== undefined) ch.prix = p; if (ac !== undefined) ch.acompte = ac;
+  if (a.date_livraison) { const d = jourValide(a.date_livraison); if (!d) return {erreur: 'date de livraison à donner en AAAA-MM-JJ'}; ch.date = d; }
+  if (a.heure_livraison) { const h = cmdHeure(a.heure_livraison); if (!h) return {erreur: 'heure de livraison à donner en HH:MM'}; ch.heure = h; }
+  return {ch};
+}
+const cmdManque = c => [!c.date && 'date de livraison', !c.lieu && 'lieu de livraison', (c.prix === null || c.prix === undefined || c.prix === '') && 'prix'].filter(Boolean);
+// Un plateau dicté : couleur et imprimante vérifiées, jamais devinées
+function cmdPlateauDicte(x) {
+  const p = {};
+  if (x.nom) p.nom = String(x.nom).trim();
+  if (x.couleur) { const r = couleur(x.couleur); if (r.def) p.couleur = r.def.name; else if (r.choix && r.choix.length > 1) return {erreur: `couleur « ${x.couleur} » : laquelle ?`, couleurs_possibles: r.choix}; else { const t = String(x.couleur).trim(); p.couleur = t.charAt(0).toUpperCase() + t.slice(1); } }
+  if (x.duree_minutes !== undefined && x.duree_minutes !== null) { const d = entier(x.duree_minutes, 1); if (d === null) return {erreur: 'durée en minutes invalide'}; p.duree = d; }
+  if (x.imprimante) {
+    const imps = planPrintersVisible(), t = norm(x.imprimante), i = imps.filter(m => norm(m.nom) === t).length ? imps.filter(m => norm(m.nom) === t) : imps.filter(m => norm(m.nom).includes(t) || t.includes(norm(m.nom)));
+    if (i.length !== 1) return {erreur: `imprimante « ${x.imprimante} » inconnue ou pas claire`, imprimantes: imps.map(m => m.nom)};
+    p.imprimante = i[0].nom;
+  }
+  return {p};
+}
+// « plateau 2 », « le blanc », « socle » -> numéro du plateau
+function cmdPlateauDe(c, txt) {
+  const t = norm(txt), ps = c.plateaux || [], n = t.match(/^(?:plateau )?(?:n )?(\d{1,2})$/);
+  if (n) return +n[1] >= 1 && +n[1] <= ps.length ? {k: +n[1] - 1} : {erreur: `il n'y a pas de plateau ${n[1]}`};
+  const w = mots(txt).filter(x => x !== 'plateau');
+  const l = ps.map((p, k) => ({k, m: mots((p.nom || '') + ' ' + (p.couleur || ''))})).filter(o => w.length && w.every(x => o.m.some(y => y === x || y === x + 'e' || x === y + 'e')));
+  if (l.length === 1) return {k: l[0].k};
+  return {erreur: l.length ? `« ${txt} » correspond à plusieurs plateaux : dire le numéro` : `aucun plateau « ${txt} »`, plateaux: ps.map((p, k) => (k + 1) + ' : ' + [p.nom, p.couleur].filter(Boolean).join(' ') + ' (' + CMD_ETATS[p.etat || 0] + ')')};
+}
+const CMD_ACTIONS = {
+  creer_commande(a) {
+    const r = cmdChamps(a); if (r.erreur) return {ok: false, erreur: r.erreur};
+    if (!r.ch.client && !r.ch.produit) return {ok: false, erreur: 'il faut au moins le client ou le produit'};
+    const deja = cmdListe().find(c => cmdOuverte(c) && c.cree === todayISO() && norm(c.client) === norm(r.ch.client) && norm(c.produit) === norm(r.ch.produit));
+    if (deja && !a.confirme_doublon) return {ok: false, erreur: 'cette commande existe déjà aujourd\'hui (n° ' + deja.num + '). Si c\'est bien une deuxième, renvoyer avec confirme_doublon', numero: deja.num};
+    const c = cmdCreer(r.ch); saveData(); montrerCommande(c);
+    const m = cmdManque(c);
+    return {ok: true, numero: c.num, client: c.client, type_client: c.typeClient, manque: m, a_dire: m.length ? 'bon de commande créé ; demander en une seule question : ' + m.join(', ') : 'bon de commande créé'};
+  },
+  modifier_commande(a) {
+    const f = commandeDe(a.commande); if (!f.c) return {ok: false, ...f};
+    const r = cmdChamps(a); if (r.erreur) return {ok: false, erreur: r.erreur};
+    const c = f.c; Object.assign(c, r.ch);
+    if (r.ch.client && cmdEstPartenaire(c.client)) { c.client = cmdNomPartenaire(c.client); c.typeClient = 'partenaire'; }
+    if (a.etape && (CMD_ETAPES.some(e => e[0] === a.etape) || a.etape === 'annulee')) c.etape = a.etape;
+    c.majLe = Date.now(); saveData(); montrerCommande(c);
+    return {ok: true, numero: c.num, etape: CMD_ETAPE_NOM(c.etape), manque: cmdManque(c)};
+  },
+  ajouter_plateaux_commande({commande, plateaux}) {
+    const f = commandeDe(commande); if (!f.c) return {ok: false, ...f};
+    const l = Array.isArray(plateaux) ? plateaux : []; if (!l.length) return {ok: false, erreur: 'aucun plateau dicté'};
+    const faits = [];
+    for (const x of l) { const r = cmdPlateauDicte(x); if (r.erreur) return {ok: false, rien_ajoute: true, ...r}; faits.push(r.p); }
+    const c = f.c; let id = Date.now();
+    faits.forEach(p => c.plateaux.push(Object.assign({id: id++, nom: '', couleur: '', duree: 0, imprimante: '', etat: 0}, p)));
+    cmdSuivreEtape(c); c.majLe = Date.now(); saveData(); montrerCommande(c);
+    const manque = faits.map((p, k) => [!p.couleur && 'couleur', !p.duree && 'durée'].filter(Boolean).length ? (c.plateaux.length - faits.length + k + 1) + ' : ' + [!p.couleur && 'couleur', !p.duree && 'durée'].filter(Boolean).join(' et ') : '').filter(Boolean);
+    return {ok: true, numero: c.num, plateaux_ajoutes: faits.length, total_plateaux: c.plateaux.length, temps_total: cmdDureeTexte(c.plateaux.reduce((s, p) => s + (p.duree || 0), 0)), a_completer: manque};
+  },
+  corriger_plateau_commande(a) {
+    const f = commandeDe(a.commande); if (!f.c) return {ok: false, ...f};
+    const c = f.c, q = cmdPlateauDe(c, a.plateau); if (q.erreur) return {ok: false, ...q};
+    if (a.retirer) { c.plateaux.splice(q.k, 1); cmdSuivreEtape(c); c.majLe = Date.now(); saveData(); montrerCommande(c); return {ok: true, retire: q.k + 1, total_plateaux: c.plateaux.length}; }
+    const r = cmdPlateauDicte(a); if (r.erreur) return {ok: false, ...r};
+    Object.assign(c.plateaux[q.k], r.p); c.majLe = Date.now(); saveData(); montrerCommande(c);
+    return {ok: true, plateau: q.k + 1, ...cmdResume(c).plateaux[q.k]};
+  },
+  etat_plateaux_commande({commande, plateaux}) {
+    const f = commandeDe(commande); if (!f.c) return {ok: false, ...f};
+    const c = f.c, l = Array.isArray(plateaux) ? plateaux : [], E = {a_faire: 0, en_cours: 1, ok: 2}, chg = [];
+    for (const x of l) {
+      if (!(x.etat in E)) return {ok: false, erreur: 'état à dire : à faire, en cours ou ok', rien_change: true};
+      const q = cmdPlateauDe(c, x.plateau); if (q.erreur) return {ok: false, rien_change: true, ...q};
+      chg.push([q.k, E[x.etat]]);
+    }
+    if (!chg.length) return {ok: false, erreur: 'aucun plateau dit'};
+    chg.forEach(([k, e]) => { c.plateaux[k].etat = e; });
+    const passe = cmdSuivreEtape(c); c.majLe = Date.now(); saveData(); montrerCommande(c);
+    const ok = c.plateaux.filter(p => p.etat === 2).length;
+    return {ok: true, numero: c.num, plateaux_ok: ok + '/' + c.plateaux.length, temps_restant: cmdDureeTexte(cmdTempsRestant(c)), etape: CMD_ETAPE_NOM(c.etape), ...(passe === 'montage' ? {a_dire: 'tous les plateaux sont OK : la commande passe en montage'} : {})};
+  },
+  lire_commandes({etape, commande}) {
+    if (commande) { const f = commandeDe(commande); return f.c ? {ok: true, commande: cmdResume(f.c)} : {ok: false, ...f}; }
+    const l = cmdListe().filter(c => etape ? c.etape === etape : cmdOuverte(c)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.heure || '').localeCompare(b.heure || ''));
+    return {ok: true, nombre: l.length, commandes: l.slice(0, 10).map(cmdResume), autres: Math.max(0, l.length - 10), temps_impression_restant: cmdDureeTexte(l.reduce((s, c) => s + cmdTempsRestant(c), 0)), a_savoir: 'Ne lis pas les prix.'};
+  },
+};
+Object.assign(ACTIONS, CMD_ACTIONS);
 function executer(nom, args) {
   if (!Object.hasOwn(ACTIONS, nom)) return {ok: false, erreur: 'action interdite'};
   // Une vente ou un inventaire dicté depuis une autre page : on revient sur l'écran de Jarvis pour le voir.
@@ -28117,6 +28480,12 @@ const OUTILS = [
   outil('corriger_impression', "Corrige une impression déjà dans le planning. Remplir seulement ce qui change. couleurs et swaps remplacent toute la liste.", {nom: TX, date: TX, debut_actuel: {type: 'STRING', description: 'HH:MM, départ actuel, pour distinguer deux impressions du même nom'}, duree_minutes: NB, couleurs: {type: 'ARRAY', items: TX}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, imprimante: TX, heure_depart: {type: 'STRING', description: 'HH:MM'}, note: TX}, ['nom']),
   outil('annuler_planification', "Retire du planning les derniers plateaux ajoutés par Jarvis."),
   outil('lire_stock', "Lit le stock et le prix d'un produit.", {produit_id: NB}, ['produit_id']),
+  outil('creer_commande', "Crée un bon de commande client et l'affiche (« nouvelle commande pour Video Gamers, Lumière de La Belle et la Bête, 45 euros, livraison mardi 10 heures à la boutique »). Ne remplir que ce qui est dit.", {client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: {type: 'STRING', description: 'ce qui est commandé, tel que dit'}, categorie: TX, prix: {type: 'NUMBER', description: 'prix total dit, jamais inventé'}, acompte: {type: 'NUMBER', description: 'acompte déjà versé, seulement s\'il est dit'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, confirme_doublon: {type: 'BOOLEAN', description: 'true seulement si la personne confirme une deuxième commande identique'}}),
+  outil('modifier_commande', "Complète ou corrige un bon de commande. Remplir seulement ce qui change. etape : impression, montage, livraison (à livrer), livree, annulee.", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande, tel que dit'}, client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: TX, categorie: TX, prix: {type: 'NUMBER'}, acompte: {type: 'NUMBER'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}}, ['commande']),
+  outil('ajouter_plateaux_commande', "Ajoute à une commande les plateaux de sa production, dans l'ordre dit (« plateau 1 doré 5 heures, plateau 2 blanc 3 heures »).", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande'}, plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: {type: 'STRING', description: 'nom de la pièce si dit (corps, socle, yeux…)'}, couleur: {type: 'STRING', description: 'couleur dite, jamais inventée'}, duree_minutes: NB, imprimante: TX}}}}, ['commande', 'plateaux']),
+  outil('corriger_plateau_commande', "Corrige un plateau d'une commande (couleur, durée, nom, imprimante) ou le retire.", {commande: TX, plateau: {type: 'STRING', description: 'numéro, nom ou couleur du plateau'}, nom: TX, couleur: TX, duree_minutes: NB, imprimante: TX, retirer: {type: 'BOOLEAN'}}, ['commande', 'plateau']),
+  outil('etat_plateaux_commande', "Met à jour l'avancement des plateaux d'une commande (« Lumière : plateau blanc OK, plateau doré en cours »).", {commande: TX, plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {plateau: {type: 'STRING', description: 'numéro, nom ou couleur du plateau'}, etat: {type: 'STRING', enum: ['a_faire', 'en_cours', 'ok']}}}}}, ['commande', 'plateaux']),
+  outil('lire_commandes', "Lit les commandes clients en cours : livraison, étape, plateaux restants. Avec commande : le détail d'une seule.", {etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}, commande: TX}),
 ];
 function consignes() {
   return `Tu es Jarvis, l'assistant vocal de FATH 3D, une activité d'objets imprimés en 3D vendus sur les marchés. Tu parles français, tu tutoies, sans jamais genrer la personne. Réponses très courtes.
@@ -28135,6 +28504,8 @@ Règles :
 - Impressions : « mets un plateau de mini tortue et un plateau de mini renard et cochon dans mon planning » : planifier_impressions avec deux plateaux, le second ayant deux produits. Appelle l'outil même s'il manque la durée, la couleur ou l'imprimante : il dit ce qu'il faut demander. Pour un HueForge (parfois entendu « UForge »), il faut aussi les couleurs et les swaps : la personne peut les dicter un par un, garde-les et renvoie toujours la liste complète. Si le produit n'est pas au catalogue, dis-le et propose de le planifier quand même : utilise alors nom (ex. « HUEFORGE DRACOFEU ») sans produits. Demande tout en une seule question courte, puis rappelle l'outil avec tout. Après réussite, dis l'imprimante et l'heure de départ. En cas d'erreur : annuler_planification. Tu ne démarres jamais une imprimante.
 - « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
+- Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
+- Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
 Pages (clé : nom) : ${PAGES().map(([k, n]) => k + ' : ' + n).join(' ; ')}
