@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.46 ✅ (marchés par date, comparatifs)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.47 ✅ (Stats = caisse, date des ventes)</div>
     </div>
   </nav>
 
@@ -11679,10 +11679,13 @@ function renderStatsMarche(el, actions) {
         classer(cat, moisIdx(v.date), vt(v));
       });
     } else {
-      // Année en cours : Marché = ventesMarche uniquement
-      (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(ystr)).forEach(v => {
-        classer(v.client, moisIdx(v.date), vt(v));
-      });
+      // Marché = comme la page Ventes Marché : les tickets de caisse du jour, sinon le montant saisi (corrections ✏️ prioritaires)
+      const vmAff = (db.ventesMarche||[]).filter(v => (v.date||'').startsWith(ystr)).map(v => typeof managerMarketDisplay === 'function' ? managerMarketDisplay(v) : v);
+      const corrJours = new Set(vmAff.filter(v => v.manualOverride).map(v => v.date));
+      const caisseAn = (db.caisseHistory||[]).filter(h => (h.date||'').startsWith(ystr) && !corrJours.has(h.date));
+      const joursCaisse = new Set(caisseAn.map(h => h.date));
+      vmAff.filter(v => !joursCaisse.has(v.date)).forEach(v => classer(v.client, moisIdx(v.date), vt(v)));
+      caisseAn.forEach(h => classer('Marché', moisIdx(h.date), Number(h.total)||0));
       // Livre de recettes : SEULEMENT Boutique + Vinted/En ligne
       (db.recettesManuelles||[]).filter(r => (r.date||'').startsWith(ystr)).forEach(r => {
         const s = (r.source||'').toLowerCase();
@@ -22276,8 +22279,15 @@ body.solaire :is(input,select,textarea,button):focus-visible{outline:3px solid #
     const v=(db.ventesMarche||[]).find(v=>v.id===id);if(!v)return;
     const nums=['esp','cb','other'].map(k=>Number(document.getElementById('vm-'+k).value)),date=document.getElementById('vm-date').value;
     if(!date||nums.some(n=>!Number.isFinite(n)||n<0)){showToast('Date et montants positifs ou nuls requis',false);return;}
-    if(date!==v.date&&(db.caisseHistory||[]).some(t=>t.date===v.date)){showToast('Garde la date des tickets pour corriger cette journée',false);return;}
     const [esp,cb,oth]=nums.map(money);
+    // Montants laissés tels qu'affichés : on ne fige rien, la ligne reprend la caisse de sa (nouvelle) date
+    const avant=managerMarketDisplay(v), inchanges=esp===money(avant.totalEsp)&&cb===money(avant.totalCb)&&oth===money(avant.totalOther);
+    if(inchanges&&!(v.manualOverride&&typeof v.manualOverride==='object')){
+      Object.assign(v,{date,marche:document.getElementById('vm-marche').value,designation:document.getElementById('vm-desig').value||'Ventes produits divers'});
+      if(!(v.autoCreated||v.marcheId)&&!(db.caisseHistory||[]).some(t=>t.date===date)){v.totalEsp=esp;v.totalCb=cb;v.totalOther=oth;delete v.total;}
+      saveData();closeModal();render('ventesMarche');showToast('Vente mise à jour ✅',true);return;
+    }
+    if(date!==v.date&&(db.caisseHistory||[]).some(t=>t.date===v.date)){showToast('Pour changer la date, laisse les montants tels quels (ils suivront la caisse du nouveau jour)',false);return;}
     Object.assign(v,{date,marche:document.getElementById('vm-marche').value,designation:document.getElementById('vm-desig').value,totalEsp:esp,totalCb:cb,totalOther:oth,manualOverride:{esp,cb,oth},payment:'MIX'});
     // Older aggregate fields must never reappear as fallback values, including at zero.
     delete v.total;delete v.totalVrt;delete v.totalChq;
