@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.45 ✅ (menu en tuiles)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.46 ✅ (marchés par date, comparatifs)</div>
     </div>
   </nav>
 
@@ -11670,7 +11670,7 @@ function renderStatsMarche(el, actions) {
       else if(c.includes('autre')) res.autre[mi]+=montant;
       else res.marche[mi]+=montant;
     };
-    if(year < anneeEnCours) {
+    if(year < anneeEnCours && Array.isArray(db.marchesArchives && db.marchesArchives[ystr]) && db.marchesArchives[ystr].length) {
       // Année passée : module Ventes <année> (marchesArchives)
       const arch = (db.marchesArchives && db.marchesArchives[ystr]) || [];
       arch.forEach(v => {
@@ -11865,6 +11865,8 @@ function renderStatsMarche(el, actions) {
       </div>
     </div>
 
+    ${comparatifMoisParMois(dataPrev, dataNow, yearPrev, yearNow)}
+    ${comparatifMemeMarche()}
     <!-- Camemberts répartition annuelle -->
     <div class="card" style="margin-bottom:16px;">
       <div class="card-title">Répartition annuelle des canaux</div>
@@ -14271,6 +14273,239 @@ function autoStatutMarches() {
   return changed;
 }
 
+// ===================== MARCHÉS : une ligne par date, même marché d'une année sur l'autre =====================
+function mqEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function marcheNomCle(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\bST\b/g,'SAINT').replace(/[^A-Z0-9]+/g,' ').trim(); }
+const MARCHE_MOTS_VIDES = new Set(['MARCHE','MARCHES','NOEL','FETE','FOIRE','SALON','DES','LES','LA','LE','DE','DU','EN','SUR','ET','AUX','AU','SAINT','ARTISANAL','PRINTEMPS','AUTOMNE','PAQUES','LUMIERES','CENT']);
+const MQ_MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function mqDate(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : ''; }
+// Tous les marchés faits, un par date : le calendrier pour ses années, le module Ventes <année> pour les années d'avant
+function marchesEvenements(){
+  const ev = [], anneesCal = new Set();
+  marchesParJour().forEach(m => {
+    if(!m.date || m.statut === 'annule') return;
+    if(!(m.statut === 'done' || (m.ca||0) > 0)) return;
+    anneesCal.add(m.date.slice(0,4));
+    ev.push({date:m.date, nom:m.ville||'', ca:+m.ca||0, cout:+m.prixPlace||0, src:'cal', jour:m._jour||0, nbJours:m._nbJours||0});
+  });
+  const arch = db.marchesArchives || {};
+  Object.keys(arch).forEach(an => {
+    if(anneesCal.has(an) || !Array.isArray(arch[an])) return;
+    const parJour = {};
+    arch[an].forEach(v => {
+      const lieu = String(v.lieu||'').trim(), k = marcheNomCle(lieu);
+      if(!v.date || !lieu || !String(v.client||'Marché').toLowerCase().includes('march')) return;
+      if(/VINTED|BOUTIQUE|CREATIQUE/.test(k)) return;
+      const t = ((+v.totalEsp||0)+(+v.totalCb||0)+(+v.totalVrt||0)+(+v.totalChq||0)+(+v.totalOther||0)) || (+v.total||0);
+      const e = parJour[v.date+'|'+k] = parJour[v.date+'|'+k] || {date:v.date, nom:lieu, ca:0, cout:0, src:'arch', jour:0, nbJours:0};
+      e.ca += t;
+    });
+    ev.push(...Object.values(parJour));
+  });
+  ev.forEach(e => { e.ca = Math.round(e.ca*100)/100; e.cle = e.date+'|'+marcheNomCle(e.nom)+(e.jour ? '|'+e.jour : ''); });
+  return ev;
+}
+function marchesLiens(){ const l = db.marchesLiens; return (l && typeof l === 'object' && !Array.isArray(l)) ? l : {}; }
+function marchePaire(a, b){ return [a, b].sort().join(' = '); }
+// Même nom = même marché ; deux noms différents seulement si Pat a répondu oui
+function marcheGroupes(ev){
+  const parent = {};
+  const find = x => { while(parent[x] !== x) x = parent[x]; return x; };
+  ev.forEach(e => { const k = marcheNomCle(e.nom); if(!(k in parent)) parent[k] = k; });
+  Object.entries(marchesLiens()).forEach(([p, v]) => {
+    if(v !== true) return;
+    const [a, b] = p.split(' = ');
+    if(!(a in parent) || !(b in parent)) return;
+    const ra = find(a), rb = find(b);
+    if(ra !== rb) parent[rb] = ra;
+  });
+  ev.forEach(e => { e.groupe = find(marcheNomCle(e.nom)); });
+  return ev;
+}
+// Noms proches + dates qui correspondent (à 3 semaines près dans l'année) : on pose la question
+function marchesDoutes(ev){
+  const mots = k => k.split(' ').filter(w => w.length >= 4 && !MARCHE_MOTS_VIDES.has(w));
+  const jourAn = d => { const t = new Date(d+'T12:00:00'); return Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5); };
+  const liens = marchesLiens(), parNom = {};
+  ev.forEach(e => { const k = marcheNomCle(e.nom); (parNom[k] = parNom[k] || []).push(e); });
+  const noms = Object.keys(parNom).sort(), out = [];
+  for(let i = 0; i < noms.length; i++) for(let j = i+1; j < noms.length; j++){
+    const a = noms[i], b = noms[j];
+    if(liens[marchePaire(a, b)] !== undefined || parNom[a][0].groupe === parNom[b][0].groupe) continue;
+    const ma = mots(a), mb = mots(b);
+    const colle = k => k.split(' ').filter(w => !MARCHE_MOTS_VIDES.has(w)).join('');
+    const ca = colle(a), cb = colle(b);
+    if(!(ma.some(w => mb.includes(w)) || (ca.length >= 5 && cb.length >= 5 && ca.slice(0,5) === cb.slice(0,5)))) continue;
+    let best = null;
+    parNom[a].forEach(ea => parNom[b].forEach(eb => {
+      const d = Math.abs(jourAn(ea.date) - jourAn(eb.date)), dd = Math.min(d, 365 - d);
+      if(dd <= 21 && (!best || dd < best.dd)) best = {ea, eb, dd};
+    }));
+    if(best) out.push({a, b, ea:best.ea, eb:best.eb});
+  }
+  return out;
+}
+function marcheLier(i, oui){
+  const d = (window._marchesDoutes || [])[i];
+  if(!d) return;
+  if(!db.marchesLiens || typeof db.marchesLiens !== 'object' || Array.isArray(db.marchesLiens)) db.marchesLiens = {};
+  db.marchesLiens[marchePaire(d.a, d.b)] = !!oui;
+  saveData(); render(currentPage);
+}
+function marcheDelier(p){
+  if(!db.marchesLiens || typeof db.marchesLiens !== 'object') return;
+  db.marchesLiens[p] = false;
+  saveData(); render(currentPage);
+}
+// --- Rentabilité : une ligne par date, sélection avec total ---
+let _rentaSel = new Set();
+function rentaResume(){
+  const s = (window._rentaEv || []).filter(e => _rentaSel.has(e.cle));
+  if(!s.length) return '<span style="color:var(--muted);">Coche des marchés pour voir leur total.</span>';
+  const ca = s.reduce((t, e) => t + e.ca, 0), net = s.reduce((t, e) => t + e.net, 0);
+  return `<strong>${s.length}</strong> marché${s.length>1?'s':''} · CA <strong style="color:var(--accent);">${fmtEur(ca)}</strong> · bénéfice <strong>${fmtEur(net)}</strong> · moyenne ${fmtEur(ca / s.length)}`;
+}
+function rentaMaj(){
+  document.querySelectorAll('#renta-table input[data-cle]').forEach(c => { c.checked = _rentaSel.has(c.dataset.cle); });
+  const el = document.getElementById('renta-sel');
+  if(el) el.innerHTML = rentaResume();
+}
+function rentaCocher(cle, on){ if(on) _rentaSel.add(cle); else _rentaSel.delete(cle); rentaMaj(); }
+function rentaAjouter(type, val){
+  if(!val) return;
+  (window._rentaEv || []).forEach(e => { if(type === 'groupe' ? e.groupe === val : e.date.slice(0,7) === val) _rentaSel.add(e.cle); });
+  rentaMaj();
+}
+function rentaEffacer(){ _rentaSel.clear(); rentaMaj(); }
+function rentabiliteParMarche(){
+  const ev = marcheGroupes(marchesEvenements()).filter(e => e.src === 'cal').map(e => ({...e, net: Math.round((e.ca - e.cout)*100)/100}));
+  if(!ev.length) return '';
+  ev.sort((a, b) => b.net - a.net || b.date.localeCompare(a.date));
+  window._rentaEv = ev;
+  const cles = new Set(ev.map(e => e.cle));
+  [..._rentaSel].forEach(c => { if(!cles.has(c)) _rentaSel.delete(c); });
+  const maxCa = Math.max(...ev.map(e => e.ca), 1);
+  const groupes = {};
+  ev.forEach(e => { const g = groupes[e.groupe] = groupes[e.groupe] || {n:0, nom:e.nom, date:''}; g.n++; if(e.date > g.date){ g.date = e.date; g.nom = e.nom; } });
+  const optG = Object.entries(groupes).filter(([, g]) => g.n >= 2).sort((a, b) => a[1].nom.localeCompare(b[1].nom))
+    .map(([k, g]) => `<option value="${mqEsc(k)}">${mqEsc(g.nom)} (${g.n} dates)</option>`).join('');
+  const optM = [...new Set(ev.map(e => e.date.slice(0,7)))].sort().reverse()
+    .map(m => `<option value="${m}">${MQ_MOIS[+m.slice(5,7)-1]} ${m.slice(0,4)}</option>`).join('');
+  const lignes = ev.map((e, i) => {
+    const rang = i + 1, emoji = rang===1?'🥇':rang===2?'🥈':rang===3?'🥉':'';
+    const color = e.net >= 200 ? 'var(--success)' : e.net > 0 ? 'var(--accent)' : 'var(--danger)';
+    return `<tr>
+      <td style="text-align:center;"><input type="checkbox" data-cle="${mqEsc(e.cle)}" ${_rentaSel.has(e.cle)?'checked':''} onchange="rentaCocher(this.dataset.cle,this.checked)" style="width:18px;height:18px;cursor:pointer;"></td>
+      <td style="text-align:center;font-weight:800;">${emoji || rang}</td>
+      <td style="white-space:nowrap;">${mqDate(e.date)}</td>
+      <td><strong>${mqEsc(e.nom)}</strong>${e.nbJours ? ` <span style="font-size:11px;color:var(--muted);">jour ${e.jour}/${e.nbJours}</span>` : ''}</td>
+      <td style="text-align:right;font-weight:700;">${fmtEur(e.ca)}</td>
+      <td style="text-align:right;color:var(--danger);">${e.cout ? '-'+fmtEur(e.cout) : '—'}</td>
+      <td style="text-align:right;font-weight:800;color:${color};">${fmtEur(e.net)}</td>
+      <td><div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden;width:80px;"><div style="height:100%;width:${Math.max((e.ca/maxCa)*100,2)}%;background:${color};"></div></div></td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <span>🏆 Rentabilité par marché (une ligne par date, classé par bénéfice)</span>
+        <span style="font-size:11px;color:var(--muted);font-weight:400;">${ev.length} marchés · uniquement marchés FAITS</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+        <select onchange="rentaAjouter('groupe',this.value);this.value=''" style="max-width:240px;"><option value="">+ Cocher tout un marché…</option>${optG}</select>
+        <select onchange="rentaAjouter('mois',this.value);this.value=''"><option value="">+ Cocher tout un mois…</option>${optM}</select>
+        <button class="btn btn-secondary btn-sm" onclick="rentaEffacer()">Tout décocher</button>
+      </div>
+      <div id="renta-sel" style="font-size:13px;margin-bottom:10px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;">${rentaResume()}</div>
+      <div class="table-wrap">
+        <table id="renta-table">
+          <thead><tr><th></th><th>Rang</th><th>Date</th><th>Marché</th><th style="text-align:right">CA</th><th style="text-align:right">Place</th><th style="text-align:right">Bénéfice</th><th></th></tr></thead>
+          <tbody>${lignes}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+// --- Stats : chiffre d'affaires mois par mois, N-1 contre N ---
+function comparatifMoisParMois(dPrev, dNow, aPrev, aNow){
+  const ordre = ['marche','boutique','proasso','particulier','ligne'];
+  const tot = (d, i) => ordre.reduce((s, k) => s + (d[k] ? d[k][i] : 0), 0);
+  const p = MQ_MOIS.map((_, i) => tot(dPrev, i)), n = MQ_MOIS.map((_, i) => tot(dNow, i));
+  const ajd = new Date(), moisEnCours = ajd.getFullYear() === aNow ? ajd.getMonth() : 11;
+  const ecart = (x, y) => {
+    const d = y - x, c = d > 0 ? 'var(--success)' : d < 0 ? 'var(--danger)' : 'var(--muted)';
+    const pct = x > 0 ? ` <span style="font-size:11px;">(${d>=0?'+':''}${Math.round(d/x*100)} %)</span>` : '';
+    return `<td style="text-align:right;font-weight:700;color:${c};white-space:nowrap;">${(x||y) ? (d>=0?'+':'')+fmtEur(d,0)+pct : '—'}</td>`;
+  };
+  const somme = (arr, jusqua) => arr.slice(0, jusqua + 1).reduce((s, v) => s + v, 0);
+  const lignes = MQ_MOIS.map((m, i) => `<tr style="${i===moisEnCours && ajd.getFullYear()===aNow ? 'background:rgba(245,196,0,0.12);' : ''}">
+      <td style="text-transform:capitalize;">${m}</td>
+      <td style="text-align:right;color:var(--muted);">${p[i] ? fmtEur(p[i],0) : '—'}</td>
+      <td style="text-align:right;font-weight:700;">${n[i] ? fmtEur(n[i],0) : (i > moisEnCours ? '' : '—')}</td>
+      ${i > moisEnCours ? '<td></td>' : ecart(p[i], n[i])}
+    </tr>`).join('');
+  const cumP = somme(p, moisEnCours), cumN = somme(n, moisEnCours);
+  return `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">📅 Mois par mois — ${aPrev} contre ${aNow}</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mois</th><th style="text-align:right">${aPrev}</th><th style="text-align:right">${aNow}</th><th style="text-align:right">Écart</th></tr></thead>
+          <tbody>${lignes}
+            <tr style="border-top:2px solid var(--border);">
+              <td style="font-weight:800;">De janvier à ${MQ_MOIS[moisEnCours]}</td>
+              <td style="text-align:right;font-weight:800;color:var(--muted);">${fmtEur(cumP,0)}</td>
+              <td style="text-align:right;font-weight:800;color:var(--accent);">${fmtEur(cumN,0)}</td>
+              ${ecart(cumP, cumN)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Mêmes chiffres que le graphique au-dessus (marchés, boutiques, pro/asso, particuliers, Vinted).</div>
+    </div>`;
+}
+// --- Stats : le même marché d'une année sur l'autre ---
+function comparatifMemeMarche(){
+  const ev = marcheGroupes(marchesEvenements());
+  const doutes = window._marchesDoutes = marchesDoutes(ev);
+  const annees = [...new Set(ev.map(e => e.date.slice(0,4)))].sort();
+  const parG = {};
+  ev.forEach(e => { (parG[e.groupe] = parG[e.groupe] || []).push(e); });
+  const lignes = Object.values(parG).map(l => {
+    l.sort((a, b) => a.date.localeCompare(b.date));
+    const parAn = {};
+    l.forEach(e => { const a = e.date.slice(0,4); const x = parAn[a] = parAn[a] || {ca:0, n:0, d:new Set()}; x.ca += e.ca; x.d.add(e.date); x.n = x.d.size; });
+    const vals = Object.values(parAn).map(x => x.ca);
+    return {nom: l[l.length-1].nom, parAn, nbAns: vals.length, moy: vals.reduce((s, v) => s + v, 0) / vals.length};
+  }).filter(x => x.nbAns >= 2).sort((a, b) => a.nom.localeCompare(b.nom));
+  let question = '';
+  if(doutes.length){
+    const d = doutes[0];
+    const ev2 = e => `« <strong>${mqEsc(e.nom)}</strong> » le ${mqDate(e.date)} (${fmtEur(e.ca,0)})`;
+    question = `<div style="border:2px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:12px;">
+      <div style="font-weight:800;color:var(--accent);margin-bottom:6px;">❓ Est-ce le même marché ?${doutes.length > 1 ? ` <span style="font-weight:400;color:var(--muted);font-size:12px;">(encore ${doutes.length - 1} question${doutes.length > 2 ? 's' : ''} après)</span>` : ''}</div>
+      <div style="font-size:13px;margin-bottom:10px;">${ev2(d.ea)}<br>et ${ev2(d.eb)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="marcheLier(0,true)">Oui, c'est le même</button>
+        <button class="btn btn-secondary btn-sm" onclick="marcheLier(0,false)">Non, ce sont deux marchés</button>
+      </div>
+    </div>`;
+  }
+  const faits = Object.keys(marchesLiens()).filter(p => marchesLiens()[p] === true);
+  const rappro = faits.length ? `<div style="font-size:11px;color:var(--muted);margin-top:8px;">Rapprochés à ta demande : ${faits.map(p => `<span style="white-space:nowrap;">${mqEsc(p)} <a href="#" onclick="marcheDelier(this.dataset.p);return false;" data-p="${mqEsc(p)}" title="Séparer" style="color:var(--danger);text-decoration:none;">✕</a></span>`).join(' · ')}</div>` : '';
+  const cell = x => x ? `<td style="text-align:right;white-space:nowrap;"><strong>${fmtEur(x.ca,0)}</strong>${x.n > 1 ? `<div style="font-size:10px;color:var(--muted);">${x.n} dates</div>` : ''}</td>` : '<td style="text-align:right;color:var(--muted);">—</td>';
+  return `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">🔁 Le même marché, d'une année sur l'autre</div>
+      ${question}
+      ${lignes.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Marché</th>${annees.map(a => `<th style="text-align:right">${a}</th>`).join('')}<th style="text-align:right">Moyenne</th></tr></thead>
+        <tbody>${lignes.map(l => `<tr><td><strong>${mqEsc(l.nom)}</strong></td>${annees.map(a => cell(l.parAn[a])).join('')}<td style="text-align:right;color:var(--accent);font-weight:700;">${fmtEur(l.moy,0)}</td></tr>`).join('')}</tbody>
+      </table></div>` : `<div style="color:var(--muted);font-size:13px;">Aucun marché fait sur deux années différentes pour l'instant.</div>`}
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Les marchés au nom identique sont regroupés tout seuls. Quand le nom diffère mais que la date correspond, la question t'est posée au-dessus.</div>
+      ${rappro}
+    </div>`;
+}
+
 function renderMarches(el, actions) {
   actions.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="openMeteoWidget()">🌤️ Météo</button> <button class="btn btn-primary btn-sm" onclick="openAddMarche()">+ Marché</button>`;
 
@@ -14366,59 +14601,7 @@ function renderMarches(el, actions) {
       </div>
     </div>
 
-    ${(() => {
-      // Fiche récap par ville : classement rentabilité
-      const byVille = {};
-      marchesParJour().filter(m=>m.statut==='done' || (m.statut==='upcoming' && (m.ca||0)>0)).forEach(m => {
-        if(!byVille[m.ville]) byVille[m.ville] = {nb:0, ca:0, cout:0, best:0, worst:Infinity};
-        const v = byVille[m.ville];
-        v.nb++;
-        v.ca += m.ca||0;
-        v.cout += m.prixPlace||0;
-        if(m.ca>v.best) v.best = m.ca;
-        if(m.ca<v.worst) v.worst = m.ca;
-      });
-      const villes = Object.entries(byVille).map(([ville,v]) => ({
-        ville,
-        ...v,
-        moyen: v.ca/v.nb,
-        net: v.ca-v.cout,
-        netMoyen: (v.ca-v.cout)/v.nb
-      })).sort((a,b) => b.netMoyen - a.netMoyen);
-      if(villes.length === 0) return '';
-      const maxMoyen = Math.max(...villes.map(v=>v.moyen), 1);
-      return `
-        <div class="card" style="margin-bottom:16px;">
-          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
-            <span>🏆 Rentabilité par marché (classé par bénéfice moyen)</span>
-            <span style="font-size:11px;color:var(--muted);font-weight:400;">${villes.length} villes · uniquement marchés FAITS</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Rang</th><th>Ville</th><th style="text-align:center">Faits</th><th style="text-align:right">CA total</th><th style="text-align:right">Coût</th><th style="text-align:right">Net total</th><th style="text-align:right">CA moyen</th><th style="text-align:right">Net moyen</th><th>Tendance</th></tr></thead>
-              <tbody>
-                ${villes.map((v,i) => {
-                  const rang = i+1;
-                  const emoji = rang===1?'🥇':rang===2?'🥈':rang===3?'🥉':'  ';
-                  const color = v.netMoyen>=20?'var(--success)':v.netMoyen>=10?'var(--accent)':v.netMoyen>0?'var(--warn)':'var(--danger)';
-                  return `<tr>
-                    <td style="font-size:18px;text-align:center;font-weight:800;">${emoji}${rang>3?rang:''}</td>
-                    <td><strong>${v.ville}</strong></td>
-                    <td style="text-align:center;"><span class="badge badge-purple">${v.nb}</span></td>
-                    <td style="text-align:right;font-weight:700;">${v.ca.toFixed(2)}€</td>
-                    <td style="text-align:right;color:var(--danger);">-${v.cout.toFixed(2)}€</td>
-                    <td style="text-align:right;font-weight:800;color:${v.net>=0?'var(--success)':'var(--danger)'};">${v.net.toFixed(2)}€</td>
-                    <td style="text-align:right;color:var(--muted);">${v.moyen.toFixed(2)}€</td>
-                    <td style="text-align:right;font-weight:800;color:${color};">${v.netMoyen.toFixed(2)}€</td>
-                    <td><div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden;width:80px;"><div style="height:100%;width:${Math.max((v.moyen/maxMoyen)*100,2)}%;background:${color};"></div></div></td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    })()}
+    ${rentabiliteParMarche()}
 
     <!-- À VENIR -->
     <div class="card" style="margin-bottom:16px;">
