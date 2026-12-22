@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.48 ✅ (sans alertes stock au tableau de bord)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.49 ✅ (Top produits par produit et catégorie)</div>
     </div>
   </nav>
 
@@ -2095,9 +2095,8 @@ function renderDashboard(el, actions) {
   (db.caisseHistory||[]).forEach(h => { if(days[h.date]!==undefined) days[h.date]+=h.total; });
   (db.ventesLigne||[]).forEach(v => { if(days[v.date]!==undefined) days[v.date]+=v.total; });
 
-  const prodSales = {};
-  db.sales.forEach(s => { prodSales[s.productName]=(prodSales[s.productName]||0)+s.total; });
-  const topProds = Object.entries(prodSales).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const _anTop = String(new Date().getFullYear());
+  const topProds = Object.values(topStats(t => t.date.startsWith(_anTop)).prods).sort((a,b)=>b.ca-a.ca).slice(0,4).map(p => [p.label, p.ca]);
   const maxCA = Math.max(...Object.values(days),1);
 
   const canalData = [
@@ -2238,7 +2237,7 @@ function renderDashboard(el, actions) {
         </div>
       </div>
       <div class="card">
-        <div class="card-title">Top Produits (CA)</div>
+        <div class="card-title">Top Produits (CA) — caisse ${new Date().getFullYear()}</div>
         ${topProds.map(([name,ca],i) => `
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
             <div style="width:20px;height:20px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;">${i+1}</div>
@@ -11844,73 +11843,102 @@ function renderStatsMarche(el, actions) {
 let topProduitsPeriod = 'annee'; // 'mois' | 'annee' | 'tout'
 let topProduitsMode = 'produit'; // 'produit' | 'categorie'
 
+// Une ligne de ticket -> le vrai produit (identifiant du catalogue, catégorie actuelle), avec les liens décidés par Pat
+let _topCatOuverte = null;
+function topNomPropre(n){ return String(n||'').replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').replace(/\s*\[.*\]\s*$/, '').trim(); }
+function topLignesTicket(it){
+  const qty = Number(it.qty)||0, prix = Number(it.price)||0;
+  const nomBrut = String(it.name||''), nom = topNomPropre(nomBrut), cat = String(it.categorie||'');
+  if(/acompte/i.test(cat) || /COMMANDE|CORRECTION|ACOMPTE|SOLDE LIVRAISON/i.test(nom)) return [];
+  const prods = db.products || [];
+  const parId = it.id > 0 ? prods.find(p => p.id === it.id) : null;
+  const deProduit = (p, q) => ({key:'p'+p.id, label:p.name, cat:p.categorie||'Autre', qty:q, ca:q*prix});
+  if(parId) return [deProduit(parId, qty)];
+  if(/^autre\s*1\s*€$/i.test(nom) || /^boule\s+no[eë]l$/i.test(nom)) return [{key:'boule1', label:'BOULE DE NOËL (déstockage 1 €)', cat:'Autre', qty, ca:qty*prix}];
+  if(/^autre\s*7\s*€$/i.test(nom)){ const bag = prods.find(p => /^BAGUETTE MAGIQUE$/i.test(p.name||'')); if(bag) return [deProduit(bag, qty)]; }
+  // « Hueforge 15€ [GOKU, TORTANK, ...] » : un nom par pièce vendue -> on rattache chaque pièce à son produit
+  const m = nomBrut.match(/\[(.*)\]\s*$/);
+  if(m){
+    const noms = m[1].split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    const trouves = noms.map(n => prods.find(p => String(p.name||'').toUpperCase() === n && String(p.categorie||'').toUpperCase() === cat.toUpperCase()) || prods.find(p => String(p.name||'').toUpperCase() === n));
+    if(noms.length === qty && trouves.every(Boolean)) return trouves.map(p => deProduit(p, 1));
+  }
+  return [{key:'n'+nom.toUpperCase()+'|'+cat.toUpperCase(), label:nom || 'Sans nom', cat:cat || 'Autre', qty, ca:qty*prix}];
+}
+function topStats(filtreTicket){
+  const prods = {}, cats = {};
+  let minDate = null, maxDate = null;
+  (db.caisseHistory||[]).forEach(t => {
+    if(!t.date || !filtreTicket(t)) return;
+    if(!minDate || t.date < minDate) minDate = t.date;
+    if(!maxDate || t.date > maxDate) maxDate = t.date;
+    (t.items||[]).forEach(it => topLignesTicket(it).forEach(l => {
+      const ck = String(l.cat).toUpperCase().trim();
+      const c = cats[ck] = cats[ck] || {label:l.cat, qty:0, ca:0, prods:{}};
+      const p = prods[l.key] = prods[l.key] || {label:l.label, cat:l.cat, qty:0, ca:0};
+      p.qty += l.qty; p.ca += l.ca; c.qty += l.qty; c.ca += l.ca;
+      const cp = c.prods[l.key] = c.prods[l.key] || {label:l.label, qty:0, ca:0};
+      cp.qty += l.qty; cp.ca += l.ca;
+    }));
+  });
+  return {prods, cats, minDate, maxDate};
+}
 function renderTopProduits(el, actions) {
   actions.innerHTML = '';
-  const now = new Date();
-  const curYear = now.getFullYear();
-  const curMonth = now.getMonth();
-
-  const hist = db.caisseHistory || [];
-  const stats = {};
-  let minDate = null, maxDate = null;
-
-  hist.forEach(ticket => {
-    if(!ticket.date) return;
-    const d = new Date(ticket.date);
-    if(topProduitsPeriod === 'mois') {
-      if(d.getFullYear() !== curYear || d.getMonth() !== curMonth) return;
-    } else if(topProduitsPeriod === 'annee') {
-      if(d.getFullYear() !== curYear) return;
-    }
-    if(!minDate || d < minDate) minDate = d;
-    if(!maxDate || d > maxDate) maxDate = d;
-    (ticket.items||[]).forEach(it => {
-      const key = topProduitsMode === 'produit'
-        ? `${it.id || it.name}|${it.categorie||''}`
-        : (it.categorie || 'Autre');
-      if(!stats[key]) stats[key] = {
-        label: topProduitsMode === 'produit' ? (it.name || 'Sans nom') : (it.categorie || 'Autre'),
-        categorie: it.categorie || '',
-        qty: 0, ca: 0
-      };
-      stats[key].qty += Number(it.qty)||0;
-      stats[key].ca += (Number(it.qty)||0) * (Number(it.price)||0);
-    });
-  });
-
-  const fmtDate = d => d ? d.toLocaleDateString('fr-FR') : '';
-  const periodeTexte = minDate && maxDate
-    ? (minDate.getTime()===maxDate.getTime() ? `le ${fmtDate(minDate)}` : `du ${fmtDate(minDate)} au ${fmtDate(maxDate)}`)
-    : 'aucune donnée sur cette période';
-
-  const rows = Object.values(stats).sort((a,b)=>b.qty-a.qty).slice(0,15);
-  const maxQty = rows.length ? rows[0].qty : 1;
+  const now = new Date(), curYear = now.getFullYear(), curMonth = now.getMonth();
+  const filtre = t => {
+    const y = +t.date.slice(0,4), mo = +t.date.slice(5,7) - 1;
+    if(topProduitsPeriod === 'mois') return y === curYear && mo === curMonth;
+    if(topProduitsPeriod === 'annee') return y === curYear;
+    return true;
+  };
+  const {prods, cats, minDate, maxDate} = topStats(filtre);
+  const fd = d => d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '';
+  const periodeTexte = minDate ? (minDate === maxDate ? `le ${fd(minDate)}` : `du ${fd(minDate)} au ${fd(maxDate)}`) : 'aucune donnée sur cette période';
   const periodLabel = {mois:'Mois en cours', annee:`Année ${curYear}`, tout:'Tout'};
   const colors = ['#ffe500','#ff6a00','#44cc88','#6496ff','#ff4477','#9b59b6','#00c2d1'];
-
+  const rafraichir = "renderTopProduits(document.getElementById('content'),document.getElementById('topbar-actions'))";
+  const barre = (r, max, i) => `
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px;">
+        <span>${i+1}. ${mqEsc(r.label)}${r.cat ? ` <span style="font-size:10px;padding:1px 6px;background:var(--border);border-radius:4px;color:var(--muted);text-transform:uppercase;">${mqEsc(r.cat)}</span>` : ''}</span>
+        <strong style="color:${colors[i%colors.length]};white-space:nowrap;">${r.qty} vendu${r.qty>1?'s':''} · ${fmtEur(r.ca)}</strong>
+      </div>
+      <div style="height:6px;background:var(--border);border-radius:3px;"><div style="height:100%;border-radius:3px;width:${Math.max(3,(r.qty/max*100))}%;background:${colors[i%colors.length]};"></div></div>
+    </div>`;
+  let corps = '';
+  if(topProduitsMode === 'produit'){
+    const rows = Object.values(prods).filter(r => r.qty > 0).sort((a,b) => b.qty - a.qty || b.ca - a.ca);
+    const max = rows.length ? rows[0].qty : 1;
+    corps = rows.length ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${rows.length} produits vendus · ${rows.reduce((s,r)=>s+r.qty,0)} pièces · ${fmtEur(rows.reduce((s,r)=>s+r.ca,0))}</div>` + rows.map((r,i) => barre(r, max, i)).join('') : '';
+  } else {
+    const rows = Object.entries(cats).filter(([,c]) => c.qty > 0).sort((a,b) => b[1].ca - a[1].ca);
+    corps = rows.map(([k, c], i) => {
+      const ouvert = _topCatOuverte === k;
+      const det = Object.values(c.prods).sort((a,b) => b.qty - a.qty || b.ca - a.ca);
+      const maxP = det.length ? det[0].qty : 1;
+      return `<div style="border:1px solid ${ouvert?'var(--accent)':'var(--border)'};border-radius:10px;margin-bottom:8px;">
+        <div data-cat="${mqEsc(k)}" onclick="_topCatOuverte=(_topCatOuverte===this.dataset.cat?null:this.dataset.cat);${rafraichir}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;">
+          <span style="font-weight:800;">${ouvert?'▾':'▸'} ${mqEsc(c.label)} <span style="font-weight:400;font-size:11px;color:var(--muted);">${det.length} produit${det.length>1?'s':''}</span></span>
+          <strong style="color:${colors[i%colors.length]};white-space:nowrap;">${c.qty} vendu${c.qty>1?'s':''} · ${fmtEur(c.ca)}</strong>
+        </div>
+        ${ouvert ? `<div style="padding:4px 12px 10px;">${det.map((r,j) => barre({...r, cat:''}, maxP, j)).join('')}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
   el.innerHTML = `
     <div class="card">
       <div class="card-title" style="font-size:16px;margin-bottom:14px;">🏆 Meilleures ventes — Marché</div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Source : tickets de Caisse Marché uniquement (hors boutiques, hors vente en ligne).</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Source : tickets de Caisse Marché. Chaque produit est compté une seule fois, dans sa catégorie actuelle du catalogue. « Autre 1€ » = Boule de Noël (déstockage), « Autre 7€ » = Baguette magique. Commandes et acomptes exclus.</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:14px;">📅 Données ${periodeTexte}</div>
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
-        ${['mois','annee','tout'].map(p=>`<button class="btn btn-sm ${topProduitsPeriod===p?'btn-primary':'btn-secondary'}" onclick="topProduitsPeriod='${p}';renderTopProduits(document.getElementById('content'),document.getElementById('topbar-actions'))">${periodLabel[p]}</button>`).join('')}
+        ${['mois','annee','tout'].map(p=>`<button class="btn btn-sm ${topProduitsPeriod===p?'btn-primary':'btn-secondary'}" onclick="topProduitsPeriod='${p}';${rafraichir}">${periodLabel[p]}</button>`).join('')}
       </div>
       <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">
-        <button class="btn btn-sm ${topProduitsMode==='produit'?'btn-primary':'btn-secondary'}" onclick="topProduitsMode='produit';renderTopProduits(document.getElementById('content'),document.getElementById('topbar-actions'))">Par produit</button>
-        <button class="btn btn-sm ${topProduitsMode==='categorie'?'btn-primary':'btn-secondary'}" onclick="topProduitsMode='categorie';renderTopProduits(document.getElementById('content'),document.getElementById('topbar-actions'))">Par catégorie</button>
+        <button class="btn btn-sm ${topProduitsMode==='produit'?'btn-primary':'btn-secondary'}" onclick="topProduitsMode='produit';${rafraichir}">Par produit</button>
+        <button class="btn btn-sm ${topProduitsMode==='categorie'?'btn-primary':'btn-secondary'}" onclick="topProduitsMode='categorie';${rafraichir}">Par catégorie</button>
       </div>
-      ${rows.length === 0 ? `<div style="color:var(--muted);font-size:13px;">Aucune vente Marché sur cette période.</div>` : rows.map((r,i)=>`
-        <div style="margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
-            <span>${r.label}${(topProduitsMode==='produit' && r.categorie) ? ` <span style="font-size:10px;padding:1px 6px;background:var(--border);border-radius:4px;color:var(--muted);text-transform:uppercase;">${r.categorie}</span>` : ''}</span>
-            <strong style="color:${colors[i%colors.length]}">${r.qty} vendu${r.qty>1?'s':''} · ${r.ca.toFixed(2)}€</strong>
-          </div>
-          <div style="height:6px;background:var(--border);border-radius:3px;">
-            <div style="height:100%;border-radius:3px;width:${Math.max(4,(r.qty/maxQty*100))}%;background:${colors[i%colors.length]};"></div>
-          </div>
-        </div>
-      `).join('')}
+      ${corps || `<div style="color:var(--muted);font-size:13px;">Aucune vente Marché sur cette période.</div>`}
     </div>
   `;
 }
