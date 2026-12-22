@@ -949,7 +949,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.52 ✅ (Panier 6€ et Fidget comptés dans Clicker)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.53 ✅ (Top produits des boutiques)</div>
     </div>
   </nav>
 
@@ -11841,6 +11841,7 @@ function renderStatsMarche(el, actions) {
 
 // ===================== TOP PRODUITS (Meilleures ventes Marché) =====================
 let topProduitsPeriod = 'annee'; // 'mois' | 'annee' | 'tout'
+let topSource = 'marche'; // 'marche' | 'boutiques'
 let topProduitsMode = 'categorie'; // 'produit' | 'categorie' (par catégorie d'abord, demande de Pat)
 
 // Une ligne de ticket -> le vrai produit (identifiant du catalogue, catégorie actuelle), avec les liens décidés par Pat
@@ -11895,8 +11896,103 @@ function topStats(filtreTicket){
   });
   return {prods, cats, minDate, maxDate};
 }
+function topBoutonsSource(rafraichir){
+  return `<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
+    <button class="btn btn-sm ${topSource==='marche'?'btn-primary':'btn-secondary'}" onclick="topSource='marche';${rafraichir}">🏪 Marché</button>
+    <button class="btn btn-sm ${topSource==='boutiques'?'btn-primary':'btn-secondary'}" onclick="topSource='boutiques';${rafraichir}">🏬 Boutiques</button>
+  </div>`;
+}
+// ── Boutiques : une colonne par boutique, ses catégories en dessous, le détail au toucher ──
+let _topBoutOuverte = null;
+function topClassementBoutiques(){ if(!db.topClassementBoutiques || typeof db.topClassementBoutiques !== 'object') db.topClassementBoutiques = {}; return db.topClassementBoutiques; }
+function topCategorieBoutique(v){
+  const nom = String(v.produit||'').trim().toUpperCase().replace(/\s+/g,' ');
+  if(!nom || /^COMM?A?N?DE\b/.test(nom)) return null; // commandes : pas un produit
+  const choix = topClassementBoutiques()[nom]; if(choix) return choix;
+  if(v.categorie){ const rub = ((db.boutiquesConfig||{})[v.boutique]||{}).rubriques||[]; const r = rub.find(x => x.id === v.categorie); if(r) return r.nom; }
+  const prods = db.products || [];
+  // même nom ET prix proche (un « DRAGON » vendu 60 € n'est pas le dragon clicker à 6 €)
+  const pv = Number(v.prixVente)||0;
+  const prixOk = p => { const c = Number(p.price||p.prix)||0; return !c || !pv || (pv/c >= 0.5 && pv/c <= 2); };
+  const exact = prods.filter(p => String(p.name||'').trim().toUpperCase() === nom && prixOk(p));
+  const rubrique = cat => topEstClicker(nom, cat) ? 'Clicker' : cat;
+  if(exact.length && new Set(exact.map(p => p.categorie)).size === 1) return rubrique(exact[0].categorie||'Autre');
+  if(/CLICKER/.test(nom)) return 'Clicker';
+  if(/^MINIMAU/.test(nom)) return 'Minimaux';
+  if(/^(PC |PORTE.?CL)/.test(nom)) return 'Porte clefs';
+  if(/^LAMPE/.test(nom)) return 'Lampes';
+  if(/^(MP |MARQUE.?PAGE)/.test(nom)) return 'Marque Page';
+  if(/HUEFORGE/.test(nom)) return 'Hueforge';
+  // « AXOLOTL » -> tous les « AXOLOTL … » du catalogue sont dans la même catégorie -> on la prend
+  const famille = prods.filter(p => String(p.name||'').trim().toUpperCase().startsWith(nom+' '));
+  if(famille.length && new Set(famille.map(p => p.categorie)).size === 1) return rubrique(famille[0].categorie||'Autre');
+  return 'Non classé';
+}
+function topRanger(nom, cat){ const c = topClassementBoutiques(); if(cat) c[nom] = cat; else delete c[nom]; saveData(); renderTopProduits(document.getElementById('content'), document.getElementById('topbar-actions')); }
+function renderTopBoutiques(el, rafraichir){
+  const now = new Date(), curYear = now.getFullYear(), curMonth = now.getMonth();
+  const filtre = v => {
+    const y = Number(v.annee) || 2026, mo = MOIS_ORDER.indexOf(String(v.mois||'').toUpperCase());
+    if(topProduitsPeriod === 'mois') return y === curYear && mo === curMonth;
+    if(topProduitsPeriod === 'annee') return y === curYear;
+    return true;
+  };
+  const parBout = {};
+  (db.boutiquesVentes||[]).forEach(v => {
+    if(!filtre(v)) return;
+    const cat = topCategorieBoutique(v); if(!cat) return;
+    const q = Number(v.qty)||1, ca = (Number(v.prixVente)||0) * q;
+    const nom = String(v.produit||'').trim().toUpperCase().replace(/\s+/g,' ');
+    const b = parBout[v.boutique] = parBout[v.boutique] || {qty:0, ca:0, cats:{}};
+    const c = b.cats[cat] = b.cats[cat] || {qty:0, ca:0, prods:{}};
+    const p = c.prods[nom] = c.prods[nom] || {label:nom, qty:0, ca:0};
+    b.qty += q; b.ca += ca; c.qty += q; c.ca += ca; p.qty += q; p.ca += ca;
+  });
+  const toutesCats = [...new Set([...(db.products||[]).map(p => p.categorie).filter(Boolean), 'Clicker'])].sort((a,b) => a.localeCompare(b,'fr'));
+  const colors = ['#ffe500','#ff6a00','#44cc88','#6496ff','#ff4477','#9b59b6','#00c2d1'];
+  const ordre = Object.keys(parBout).sort((a,b) => parBout[b].ca - parBout[a].ca);
+  const colonnes = ordre.map(bid => {
+    const b = parBout[bid];
+    const cats = Object.entries(b.cats).sort((x,y) => (x[0]==='Non classé') - (y[0]==='Non classé') || y[1].ca - x[1].ca);
+    return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0;">
+      <div style="font-weight:900;font-size:15px;margin-bottom:2px;">${mqEsc(boutiqueNom(bid))}</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${b.qty} vendu${b.qty>1?'s':''} · ${fmtEur(b.ca)}</div>
+      ${cats.map(([cat, c], i) => {
+        const cle = bid+'|'+cat, ouv = _topBoutOuverte === cle;
+        const det = Object.values(c.prods).sort((x,y) => y.qty - x.qty || y.ca - x.ca);
+        const nc = cat === 'Non classé';
+        return `<div style="border:1px solid ${ouv?'var(--accent)':'var(--border)'};border-radius:9px;margin-bottom:6px;">
+          <div data-bcat="${mqEsc(cle)}" onclick="_topBoutOuverte=(_topBoutOuverte===this.dataset.bcat?null:this.dataset.bcat);${rafraichir}" style="display:flex;justify-content:space-between;gap:8px;padding:8px 10px;cursor:pointer;">
+            <span style="font-weight:700;${nc?'color:var(--muted);':''}">${ouv?'▾':'▸'} ${mqEsc(cat)}</span>
+            <strong style="color:${nc?'var(--muted)':colors[i%colors.length]};white-space:nowrap;font-size:13px;">${c.qty} · ${fmtEur(c.ca)}</strong>
+          </div>
+          ${ouv ? `<div style="padding:0 10px 8px 22px;">${nc?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Ces noms ne ressemblent à aucun produit du catalogue : choisis leur catégorie, l'appli s'en souviendra.</div>`:''}${det.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:3px 0;">
+              <span>${mqEsc(p.label)}</span>
+              <span style="display:flex;align-items:center;gap:6px;white-space:nowrap;">${p.qty} · ${fmtEur(p.ca)}${(nc || topClassementBoutiques()[p.label]) ? ` <select data-nom="${mqEsc(p.label)}" onclick="event.stopPropagation()" onchange="topRanger(this.dataset.nom,this.value)" style="font-size:11px;padding:2px;max-width:120px;"><option value="">${nc?'Ranger dans…':'↩ Automatique'}</option>${toutesCats.map(x => `<option value="${mqEsc(x)}" ${topClassementBoutiques()[p.label]===x?'selected':''}>${mqEsc(x)}</option>`).join('')}</select>` : ''}</span>
+            </div>`).join('')}</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+  return colonnes ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">${colonnes}</div>` : `<div style="color:var(--muted);font-size:13px;">Aucune vente en boutique sur cette période.</div>`;
+}
 function renderTopProduits(el, actions) {
   actions.innerHTML = '';
+  if(topSource === 'boutiques'){
+    const r = "renderTopProduits(document.getElementById('content'),document.getElementById('topbar-actions'))";
+    const lbl = {mois:'Mois en cours', annee:`Année ${new Date().getFullYear()}`, tout:'Tout'};
+    el.innerHTML = `<div class="card">
+      <div class="card-title" style="font-size:16px;margin-bottom:14px;">🏆 Meilleures ventes — Boutiques</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:14px;">Source : les ventes produit par produit du Récap Boutiques. Chaque produit est rangé dans la catégorie du catalogue qui porte son nom ; touche une catégorie pour voir ses produits.</div>
+      ${topBoutonsSource(r)}
+      <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">
+        ${['mois','annee','tout'].map(p=>`<button class="btn btn-sm ${topProduitsPeriod===p?'btn-primary':'btn-secondary'}" onclick="topProduitsPeriod='${p}';${r}">${lbl[p]}</button>`).join('')}
+      </div>
+      ${renderTopBoutiques(el, r)}
+    </div>`;
+    return;
+  }
   const now = new Date(), curYear = now.getFullYear(), curMonth = now.getMonth();
   const filtre = t => {
     const y = +t.date.slice(0,4), mo = +t.date.slice(5,7) - 1;
@@ -11962,6 +12058,7 @@ function renderTopProduits(el, actions) {
       <div class="card-title" style="font-size:16px;margin-bottom:14px;">🏆 Meilleures ventes — Marché</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Source : tickets de Caisse Marché. Chaque produit est compté une seule fois, dans sa catégorie actuelle du catalogue. « Autre 1€ » = Boule de Noël (déstockage), « Autre 7€ » = Baguette magique. Commandes et acomptes exclus.</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:14px;">📅 Données ${periodeTexte}</div>
+      ${topBoutonsSource(rafraichir)}
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
         ${['mois','annee','tout'].map(p=>`<button class="btn btn-sm ${topProduitsPeriod===p?'btn-primary':'btn-secondary'}" onclick="topProduitsPeriod='${p}';${rafraichir}">${periodLabel[p]}</button>`).join('')}
       </div>
