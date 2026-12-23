@@ -685,6 +685,7 @@ if ('serviceWorker' in navigator) {
 .tl-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .tl-tuile{background:transparent;border:1px solid var(--accent);border-radius:12px;padding:10px 4px;color:var(--text);font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;line-height:1.2;user-select:none;-webkit-user-select:none;min-height:64px}
 .tl-tuile svg{color:var(--accent);flex-shrink:0}
+#nav-list>:not(.tl-menu),#mobile-nav>:not(.tl-menu):not(.tl-logo){display:none!important}
 .tl-tuile.on{background:var(--accent);color:#000}.tl-tuile.on svg{color:#000}
 .tl-tuile.pris{outline:3px dashed var(--text);outline-offset:2px}
 .tl-menu:has(.tl-aide) .tl-tuile{border-style:dashed}
@@ -962,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.61 ✅ (stock en PDF, Jarvis trie le stock)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.62 ✅ (agenda du jour, marchés à la voix)</div>
     </div>
   </nav>
 
@@ -1837,7 +1838,7 @@ function navMenuHTML(mobile){
   const ouverte = parId[_navTuile];
   const aide = !_navRanger ? '' : `<div class="tl-aide">${_navPris === null ? 'Touche une tuile, puis l’endroit où la mettre.' : 'Touche l’endroit où mettre « ' + navEsc(parId[_navPris] ? parId[_navPris].nom : '') + ' ».'}</div>`;
   const grille = ordre.map(id => parId[id]).filter(Boolean).map(t => {
-    const on = !_navRanger && (t.page ? currentPage === t.page : t.id === _navTuile);
+    const on = !_navRanger && t.id === _navTuile;   // une seule tuile allumée : celle qu'on vient d'ouvrir
     return `<button type="button" class="tl-tuile${on ? ' on' : ''}${_navPris === t.id ? ' pris' : ''}" data-tuile="${navEsc(t.id)}" draggable="${_navRanger}"
       onclick="navToucherTuile(this.dataset.tuile, ${mobile})" ondragstart="navGlisserDebut(event, this.dataset.tuile)" ondragover="navGlisserSur(event)" ondrop="navLacher(event, this.dataset.tuile)">
       ${navIcone(t.ic)}<span>${navEsc(t.nom)}</span></button>`;
@@ -1862,7 +1863,7 @@ function buildNav() {
   if(_navPageVue !== currentPage){
     _navPageVue = currentPage;
     const garde = _navTuile && !NAV_DIRECTES.has(currentPage) && navPagesDe(_navTuile).some(n => n.page === currentPage);
-    if(!garde) _navTuile = NAV_DIRECTES.has(currentPage) ? (_navTuile || 'favoris') : navTuileDe(currentPage);
+    if(!garde) _navTuile = navTuileDe(currentPage);   // Caisse, Jarvis, Commandes : leur propre tuile
   }
   if(!_navTuile) _navTuile = 'favoris';
   const navEl = document.getElementById('nav-list');
@@ -2123,7 +2124,7 @@ function renderDashboard(el, actions) {
     {label:'🛍️ En ligne',    val:caVentesLigne,             color:'#9b59b6'},
   ];
 
-  el.innerHTML = `${(typeof urssafAlertesHTML==='function')?urssafAlertesHTML():''}
+  el.innerHTML = `${agendaCarteHTML()}${(typeof urssafAlertesHTML==='function')?urssafAlertesHTML():''}
     <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <button onclick="toggleDemo()" style="display:flex;align-items:center;gap:8px;background:${window._demoMode?'rgba(124,92,255,.18)':'var(--card)'};border:1px solid ${window._demoMode?'#7c5cff':'var(--border)'};border-radius:8px;padding:7px 14px;cursor:pointer;color:${window._demoMode?'#c9b8ff':'var(--text)'};font-family:'Exo 2',sans-serif;font-weight:700;font-size:13px;">🕶️ ${window._demoMode?'Quitter le mode démo':'Mode démo'}</button>
       ${window._demoMode ? '' : `<button onclick="toggleFinances()" style="display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:7px 14px;cursor:pointer;color:var(--text);font-family:'Exo 2',sans-serif;font-weight:700;font-size:13px;">
@@ -13534,7 +13535,7 @@ function renderPlanningJour(el, actions) {
     <div class="grid-3">
       <div class="card">
         <div class="card-title" style="margin:0 0 10px;">✅ Tâches du jour</div>
-        ${(jour.taches||[]).length === 0 && acomptesJour.length === 0 && recsJour.length === 0 && !routineTexte ? `
+        ${(jour.taches||[]).length === 0 && acomptesJour.length === 0 && recsJour.length === 0 && !routineTexte && !tachesMarchesDuJour(dateCourante).length ? `
           <div style="text-align:center;color:var(--muted);font-style:italic;padding:20px 0;font-size:12px;">Aucune tâche</div>
         ` : `
           ${routineHTML}
@@ -13548,6 +13549,16 @@ function renderPlanningJour(el, actions) {
                 <span style="font-size:9px;color:#9b59b6;background:rgba(155,89,182,.15);padding:2px 6px;border-radius:8px;">${r.freq==='mensuel'?`Tous les ${r.jour}`:r.freq==='hebdomadaire'?['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'][r.jour]+'.':r.freq==='quotidien'?'Quotidien':'Tous 15j'}</span>
               </div>
             `;
+          }).join('')}
+          ${tachesMarchesDuJour(dateCourante).map(t => {
+            const done = (db.recurrenceDone[dateCourante]||{})[t.k] === true;
+            return `
+              <div style="display:flex;align-items:center;gap:8px;padding:8px;background:rgba(230,126,34,0.07);border-left:3px solid #e67e22;border-radius:4px;margin-bottom:4px;font-size:12px;${done?'opacity:.6;':''}">
+                <input type="checkbox" ${done?'checked':''} onchange="agendaBasculer('${dateCourante}','${t.k}')" style="cursor:pointer;">
+                <span style="font-size:14px;">${t.icone}</span>
+                <span style="flex:1;${done?'text-decoration:line-through;color:var(--muted);':''}">${mqEsc(t.label)}</span>
+                <span style="font-size:9px;color:#e67e22;background:rgba(230,126,34,.15);padding:2px 6px;border-radius:8px;">Marché</span>
+              </div>`;
           }).join('')}
           ${acomptesJour.map(a => `
             <div style="display:flex;align-items:center;gap:8px;padding:8px;background:rgba(52,152,219,0.08);border-left:3px solid #3498db;border-radius:4px;margin-bottom:4px;font-size:12px;">
@@ -14665,6 +14676,83 @@ function planningJourDelImp(date, printer, idx) {
   if(removed && removed.printer) pjRecalcPrinter(removed.printer);
   saveData();
   render('planningJour');
+}
+
+// ===================== AGENDA DU JOUR =====================
+// Tout ce qu'il y a à faire un jour donné : routine, récurrences, tâches autour des marchés (calculées
+// depuis leurs dates), tâches notées pour ce jour, livraisons (commandes clients, acomptes).
+// Les tâches des marchés se cochent dans db.recurrenceDone[jour]['m<id>-<étape>'].
+function agendaJours(a, b){ return Math.round((new Date(a+'T12:00:00') - new Date(b+'T12:00:00')) / 864e5); }
+function agendaDateFr(d){ return new Date(d+'T12:00:00').toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'}); }
+function recurrencesDuJour(date){
+  const d = new Date(date+'T12:00:00'), js = d.getDay(), jm = d.getDate();
+  return (db.tachesRecurrentes||[]).filter(r => {
+    if(!r || !r.actif) return false;
+    if(r.freq === 'quotidien') return true;
+    if(r.freq === 'hebdomadaire') return r.jour === js;
+    if(r.freq === 'mensuel') return r.jour === jm;
+    if(r.freq === 'biMensuel' && r.dateDebut){ const n = agendaJours(date, r.dateDebut); return n >= 0 && n % 15 === 0; }
+    return false;
+  });
+}
+// Marché : story d'annonce à J-7, story de rappel à J-2, remerciement le lendemain,
+// inventaire + livre de recettes + factures le lendemain (le surlendemain pour un marché le samedi).
+function tachesMarchesDuJour(date){
+  const l = [];
+  (db.marches||[]).forEach(m => {
+    if(!m || !m.date || m.statut === 'annule') return;
+    const fin = m.dateFin || m.date, nom = String(m.ville||'').trim(), avant = agendaJours(m.date, date), apres = agendaJours(date, fin);
+    const compta = new Date(fin+'T12:00:00').getDay() === 6 ? 2 : 1;
+    if(avant === 7) l.push({k:'m'+m.id+'-j7', icone:'📣', label:'Story : annoncer le marché de '+nom+' ('+agendaDateFr(m.date)+')'});
+    if(avant === 2) l.push({k:'m'+m.id+'-j2', icone:'📣', label:'Story : rappel du marché de '+nom+' (après-demain)'});
+    if(apres === 1) l.push({k:'m'+m.id+'-merci', icone:'🙏', label:'Remercier pour le marché de '+nom});
+    if(apres === compta) l.push({k:'m'+m.id+'-compta', icone:'🧾', label:'Inventaire, livre de recettes et factures du marché de '+nom});
+  });
+  return l;
+}
+function tachesDuJour(date){
+  routineInit();
+  const fait = (date && db.recurrenceDone && db.recurrenceDone[date]) || {}, l = [];
+  const rt = routineDuJour(date);
+  if(rt) l.push({type:'routine', k:'routine', icone:'🗓️', label:rt, fait:routineEstFaite(date)});
+  recurrencesDuJour(date).forEach(r => l.push({type:'rec', k:r.id, icone:r.icone||'🔁', label:r.label, fait:fait[r.id] === true}));
+  tachesMarchesDuJour(date).forEach(t => l.push({type:'marche', k:t.k, icone:t.icone, label:t.label, fait:fait[t.k] === true}));
+  for(let n = 7; n >= 0; n--){   // tâches notées : celles du jour, et celles pas faites des 7 derniers jours
+    const d = new Date(date+'T12:00:00'); d.setDate(d.getDate() - n);
+    const iso = d.toISOString().slice(0,10), j = (db.planningJour||{})[iso];
+    ((j && j.taches) || []).forEach((t, i) => { if(n === 0 || !t.done) l.push({type:'tache', k:iso+'#'+i, jour:iso, idx:i, icone:t.icone||'📝', label:t.label, fait:!!t.done, retard:n > 0}); });
+  }
+  cmdListe().filter(c => c.date === date && !['livree','annulee'].includes(c.etape)).forEach(c => l.push({type:'commande', k:'c'+c.id, icone:'📦', label:'Livrer la commande n° '+c.num+' : '+(c.produit||'')+(c.client?' pour '+c.client:'')+(c.heure?' à '+c.heure:''), info:true}));
+  (db.acomptes||[]).filter(a => !a.livre && a.dateLivraison === date).forEach(a => l.push({type:'acompte', k:'a'+a.id, icone:'📦', label:'Livraison acompte : '+(a.nom||''), info:true}));
+  return l;
+}
+function agendaCocher(date, t, oui){
+  if(!t || t.info) return false;
+  if(oui === undefined) oui = !t.fait;
+  if(t.type === 'routine'){ routineInit(); if(oui) db.routineDone[date] = true; else delete db.routineDone[date]; }
+  else if(t.type === 'rec' || t.type === 'marche'){ if(!db.recurrenceDone) db.recurrenceDone = {}; if(!db.recurrenceDone[date]) db.recurrenceDone[date] = {}; db.recurrenceDone[date][t.k] = !!oui; }
+  else if(t.type === 'tache'){ const x = ((db.planningJour||{})[t.jour]||{}).taches; if(!x || !x[t.idx]) return false; x[t.idx].done = !!oui; }
+  else return false;
+  saveData(); return true;
+}
+function agendaBasculer(date, k){
+  const t = tachesDuJour(date).find(x => String(x.k) === String(k));
+  if(agendaCocher(date, t)) render(currentPage);
+}
+function agendaCarteHTML(){
+  const d = todayISO(), l = tachesDuJour(d), aFaire = l.filter(t => !t.info && !t.fait).length;
+  const imp = (((db.planningJour||{})[d]||{}).impressions||[]).filter(i => !i.done).length;
+  const ligne = t => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid ${t.info?'#3498db':t.type==='marche'?'#e67e22':'var(--accent)'};background:var(--bg);border-radius:4px;margin-bottom:4px;font-size:13px;${t.fait?'opacity:.55;':''}">
+      ${t.info?'<span style="width:16px"></span>':`<input type="checkbox" ${t.fait?'checked':''} onchange="agendaBasculer('${d}','${mqEsc(String(t.k))}')" style="cursor:pointer;width:16px;height:16px;">`}
+      <span>${t.icone}</span><span style="flex:1;${t.fait?'text-decoration:line-through;':''}">${mqEsc(t.label)}</span>${t.retard?'<span style="font-size:10px;color:#e67e22;font-weight:700;">en retard</span>':''}</div>`;
+  return `<div class="card" style="margin-bottom:14px;border:2px solid var(--accent);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <div class="card-title" style="margin:0;">✅ À faire aujourd'hui${aFaire?` <span style="color:var(--accent);">(${aFaire})</span>`:''}</div>
+      <button class="btn btn-secondary btn-sm" onclick="window._planningJourDate=todayISO();window._planningJourMode='jour';navigate('planningJour')">Planning du jour →</button>
+    </div>
+    ${l.length ? l.filter(t => !t.fait).concat(l.filter(t => t.fait)).map(ligne).join('') : '<div style="color:var(--muted);font-size:13px;padding:4px 0;">Rien de prévu aujourd\'hui.</div>'}
+    ${imp ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">🖨️ ${imp} impression${imp>1?'s':''} prévue${imp>1?'s':''} aujourd'hui</div>` : ''}
+  </div>`;
 }
 
 function planningJourAddTache() {
@@ -16873,7 +16961,7 @@ function renderVentesMarche(el, actions) {
               const nT = (db.caisseHistory||[]).filter(h => h.date === v.date).length;
               return `<tr onclick="highlightRow(this)" style="cursor:pointer;">
               <td style="font-size:12px;font-weight:600;">${formatDateMarche(v.date)}</td>
-              <td style="font-weight:700;">${v.marche||'—'}${v._jourLbl?` <span style="font-size:10px;color:var(--muted);font-weight:600;">· ${v._jourLbl}</span>`:''} ${v.manualOverride?'<strong>✏️ CORRIGÉ</strong>':''} ${isSynchro?`<span title="Paiements synchronisés depuis la caisse" style="font-size:9px;padding:2px 6px;border-radius:8px;background:rgba(155,89,182,.15);color:#9b59b6;font-weight:700;margin-left:4px;">🔄 AUTO</span>`:''}</td>
+              <td style="font-weight:700;">${v.marche||'—'}${v._jourLbl?` <span style="font-size:10px;color:var(--muted);font-weight:600;">· ${v._jourLbl}</span>`:''} ${v.manualOverride?'<span title="Montants corrigés à la main" style="font-size:12px;opacity:.55;">✏️</span>':''} ${isSynchro?`<span title="Paiements synchronisés depuis la caisse" style="font-size:9px;padding:2px 6px;border-radius:8px;background:rgba(155,89,182,.15);color:#9b59b6;font-weight:700;margin-left:4px;">🔄 AUTO</span>`:''}</td>
               <td style="font-size:12px;">${v.designation||'—'}</td>
               <td style="font-size:12px;">${payCell(vDisplay)}</td>
               <td style="text-align:right;font-weight:800;color:var(--accent);">${tot.toFixed(2)}€${nT?`<div style="font-size:10px;color:var(--muted);font-weight:600;">${nT} ticket${nT>1?'s':''}</div>`:''}</td>
@@ -28101,7 +28189,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['ouvrir_page', 'afficher_stock', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
+const SANS_ECRAN = new Set(['ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28449,6 +28537,61 @@ const CMD_ACTIONS = {
     const ok = c.plateaux.filter(p => p.etat === 2).length;
     return {ok: true, numero: c.num, plateaux_ok: ok + '/' + c.plateaux.length, temps_restant: cmdDureeTexte(cmdTempsRestant(c)), etape: CMD_ETAPE_NOM(c.etape), ...(passe === 'montage' ? {a_dire: 'tous les plateaux sont OK : la commande passe en montage'} : {})};
   },
+  journee({date}) {
+    const d = jourValide(date) || todayISO(), l = tachesDuJour(d), p = planning(d);
+    const marche = (db.marches || []).filter(m => m.statut !== 'annule' && m.date <= d && (m.dateFin || m.date) >= d).map(m => ({marche: String(m.ville || '').trim(), horaires: m.horaires || '', installation: m.installation || ''}));
+    return {ok: true, jour: d, a_faire: l.filter(t => !t.info && !t.fait).map(t => t.label + (t.retard ? ' (pas fait le ' + t.jour + ')' : '')), deja_fait: l.filter(t => t.fait).map(t => t.label), livraisons: l.filter(t => t.info).map(t => t.label), impressions_a_lancer: p.a_lancer, marche_du_jour: marche, a_savoir: "Fais un récap court : le marché s'il y en a un, ce qui reste à faire, les livraisons, puis les impressions. Ne donne aucun montant."};
+  },
+  ajouter_tache({texte, date, repetition}) {
+    const label = String(texte || '').trim(); if (!label) return {ok: false, erreur: 'tâche vide'};
+    const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], rep = norm(repetition || 'aucune');
+    if (rep && rep !== 'aucune') {
+      const freq = rep === 'tous_les_jours' || rep === 'tous les jours' ? 'quotidien' : 'hebdomadaire', jour = freq === 'hebdomadaire' ? J.indexOf(rep) : null;
+      if (freq === 'hebdomadaire' && jour < 0) return {ok: false, erreur: 'jour inconnu', jours: J};
+      if (!db.tachesRecurrentes) db.tachesRecurrentes = []; if (!db.nextRecId) db.nextRecId = 1;
+      if (db.tachesRecurrentes.some(r => r.actif && norm(r.label) === norm(label) && r.freq === freq && r.jour === jour)) return {ok: true, deja_la: true};
+      db.tachesRecurrentes.push({id: db.nextRecId++, label, icone: '🔁', freq, jour, dateDebut: null, actif: true}); saveData();
+      if (['planningJour', 'dashboard'].includes(currentPage)) render(currentPage);
+      return {ok: true, ajoutee: label, quand: freq === 'quotidien' ? 'tous les jours' : 'chaque ' + J[jour]};
+    }
+    const d = jourValide(date) || todayISO();
+    if (!db.planningJour) db.planningJour = {}; if (!db.planningJour[d]) db.planningJour[d] = {impressions: [], taches: []}; if (!db.planningJour[d].taches) db.planningJour[d].taches = [];
+    db.planningJour[d].taches.push({label, icone: '📝', done: false}); saveData();
+    if (['planningJour', 'dashboard'].includes(currentPage)) render(currentPage);
+    return {ok: true, ajoutee: label, jour: d};
+  },
+  cocher_tache({texte, date, fait}) {
+    const d = jourValide(date) || todayISO(), q = norm(texte), mots = q.split(' ').filter(m => m.length > 2);
+    const l = tachesDuJour(d).filter(t => !t.info), sc = t => { const n = norm(t.label); return n === q ? 99 : n.includes(q) || q.includes(n) ? 50 : mots.filter(m => n.includes(m)).length; };
+    const best = Math.max(0, ...l.map(sc)), c = l.filter(t => sc(t) === best);
+    if (!best) return {ok: false, erreur: 'tâche introuvable ce jour', taches: l.map(t => t.label)};
+    if (c.length > 1) return {ok: false, erreur: 'plusieurs tâches possibles, demander laquelle', choix: c.map(t => t.label)};
+    agendaCocher(d, c[0], fait !== false); if (['planningJour', 'dashboard'].includes(currentPage)) render(currentPage);
+    return {ok: true, tache: c[0].label, fait: fait !== false};
+  },
+  retirer_tache({texte, date}) {
+    const q = norm(texte), d = jourValide(date) || todayISO();
+    const x = ((db.planningJour || {})[d] || {}).taches || [], i = x.findIndex(t => norm(t.label).includes(q) || q.includes(norm(t.label)));
+    if (i >= 0) { const t = x.splice(i, 1)[0]; saveData(); if (['planningJour', 'dashboard'].includes(currentPage)) render(currentPage); return {ok: true, retiree: t.label, jour: d}; }
+    const r = (db.tachesRecurrentes || []).filter(r => r.actif && (norm(r.label).includes(q) || q.includes(norm(r.label))));
+    if (r.length === 1) { r[0].actif = false; saveData(); if (['planningJour', 'dashboard'].includes(currentPage)) render(currentPage); return {ok: true, arretee: r[0].label, a_dire: 'la tâche qui revenait ne reviendra plus (mise en pause, pas effacée)'}; }
+    if (r.length > 1) return {ok: false, erreur: 'plusieurs tâches possibles, demander laquelle', choix: r.map(x => x.label)};
+    return {ok: false, erreur: 'tâche introuvable'};
+  },
+  creer_marche({ville, date, date_fin, horaires, installation, prix_place, type, paiement}) {
+    const v = String(ville || '').trim().toUpperCase(), d = jourValide(date);
+    if (!v) return {ok: false, erreur: 'il manque le nom ou la ville du marché'};
+    if (!d) return {ok: false, erreur: 'il manque la date (AAAA-MM-JJ)'};
+    if ((db.marches || []).some(m => m.date === d && marcheNomCle(m.ville) === marcheNomCle(v))) return {ok: false, erreur: 'ce marché existe déjà à cette date'};
+    if (!db.nextId) db.nextId = {}; if (!db.nextId.marche) db.nextId.marche = Math.max(0, ...(db.marches || []).map(m => +m.id || 0)) + 1;
+    const id = db.nextId.marche++, fin = jourValide(date_fin);
+    db.marches.push({id, date: d, dateFin: fin && fin > d ? fin : null, ville: v, prixPlace: Math.max(0, +prix_place || 0), distance: '', type: type === 'interieur' ? 'INT' : 'EXT', materiel: '', paiement: String(paiement || 'ESP').toUpperCase(), installation: String(installation || '').toUpperCase(), horaires: String(horaires || '').toUpperCase(), ca: 0, notes: '', observations: '', statut: 'upcoming'});
+    if (!db.ventesMarche) db.ventesMarche = []; if (!db.nextVenteMarcheId) db.nextVenteMarcheId = 1;
+    if (!db.ventesMarche.some(x => x.date === d && x.marche === v)) db.ventesMarche.push({id: db.nextVenteMarcheId++, date: d, marche: v, designation: 'Ventes produits divers', totalEsp: 0, totalCb: 0, totalOther: 0, total: 0, autoCreated: true, marcheId: id});
+    saveData(); if (currentPage === 'pos' && caisseCart.length) return {ok: true, cree: v, date: d};
+    suivre = true; navigate('marches');
+    return {ok: true, cree: v, date: d, manque: [!horaires && 'horaires', !installation && 'heure d\'installation', !(+prix_place) && 'prix de la place'].filter(Boolean), a_savoir: "Les stories avant le marché et le remerciement après s'ajoutent seuls à l'agenda. Pour compléter le reste, la personne le fait au doigt sur la page Marchés."};
+  },
   lire_commandes({etape, commande}) {
     if (commande) { const f = commandeDe(commande); return f.c ? {ok: true, commande: cmdResume(f.c)} : {ok: false, ...f}; }
     const l = cmdListe().filter(c => etape ? c.etape === etape : cmdOuverte(c)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.heure || '').localeCompare(b.heure || ''));
@@ -28578,6 +28721,11 @@ const OUTILS = [
   outil('ajouter_plateaux_commande', "Ajoute à une commande les plateaux de sa production, dans l'ordre dit (« plateau 1 doré 5 heures, plateau 2 blanc 3 heures »).", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande'}, plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: {type: 'STRING', description: 'nom de la pièce si dit (corps, socle, yeux…)'}, couleur: {type: 'STRING', description: 'couleur dite, jamais inventée'}, duree_minutes: NB, imprimante: TX}}}}, ['commande', 'plateaux']),
   outil('corriger_plateau_commande', "Corrige un plateau d'une commande (couleur, durée, nom, imprimante) ou le retire.", {commande: TX, plateau: {type: 'STRING', description: 'numéro, nom ou couleur du plateau'}, nom: TX, couleur: TX, duree_minutes: NB, imprimante: TX, retirer: {type: 'BOOLEAN'}}, ['commande', 'plateau']),
   outil('etat_plateaux_commande', "Met à jour l'avancement des plateaux d'une commande (« Lumière : plateau blanc OK, plateau doré en cours »).", {commande: TX, plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {plateau: {type: 'STRING', description: 'numéro, nom ou couleur du plateau'}, etat: {type: 'STRING', enum: ['a_faire', 'en_cours', 'ok']}}}}}, ['commande', 'plateaux']),
+  outil('journee', "Récap d'une journée : marché, tâches à faire (routine, récurrences, stories et suivi des marchés, tâches notées), livraisons, impressions à lancer.", {date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}}),
+  outil('ajouter_tache', "Note une tâche dans l'agenda : pour un jour, ou qui revient tous les jours ou chaque semaine.", {texte: TX, date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}, repetition: {type: 'STRING', enum: ['aucune', 'tous_les_jours', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']}}, ['texte']),
+  outil('cocher_tache', "Coche une tâche du jour comme faite (fait false pour la décocher).", {texte: TX, date: TX, fait: {type: 'BOOLEAN'}}, ['texte']),
+  outil('retirer_tache', "Retire une tâche notée par erreur, ou arrête une tâche qui revient.", {texte: TX, date: TX}, ['texte']),
+  outil('creer_marche', "Ajoute un marché au calendrier (« nouveau marché à Pont-d'Ain le 14 juin, 9h-17h, installation 7h30, place 15 euros »). Ne remplir que ce qui est dit.", {ville: TX, date: {type: 'STRING', description: 'AAAA-MM-JJ'}, date_fin: {type: 'STRING', description: 'AAAA-MM-JJ, si plusieurs jours'}, horaires: {type: 'STRING', description: 'ex. 9H00 - 17H00'}, installation: {type: 'STRING', description: 'ex. 7H30'}, prix_place: NB, type: {type: 'STRING', enum: ['exterieur', 'interieur']}, paiement: TX}, ['ville', 'date']),
   outil('lire_commandes', "Lit les commandes clients en cours : livraison, étape, plateaux restants. Avec commande : le détail d'une seule.", {etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}, commande: TX}),
 ];
 function consignes() {
@@ -28595,10 +28743,12 @@ Règles :
 - Un prix à changer ou un article offert : corriger_ligne.
 - Pages : ouvrir_page puis defiler. « Descends jusqu'à novembre » : defiler avec texte novembre. Tu ne vois pas l'écran : ne donne jamais un montant, un chiffre d'affaires ou une cotisation, dis que c'est affiché.
 - Impressions : « mets un plateau de mini tortue et un plateau de mini renard et cochon dans mon planning » : planifier_impressions avec deux plateaux, le second ayant deux produits. Appelle l'outil même s'il manque la durée, la couleur ou l'imprimante : il dit ce qu'il faut demander. Pour un HueForge (parfois entendu « UForge »), il faut aussi les couleurs et les swaps : la personne peut les dicter un par un, garde-les et renvoie toujours la liste complète. Si le produit n'est pas au catalogue, dis-le et propose de le planifier quand même : utilise alors nom (ex. « HUEFORGE DRACOFEU ») sans produits. Demande tout en une seule question courte, puis rappelle l'outil avec tout. Après réussite, dis l'imprimante et l'heure de départ. En cas d'erreur : annuler_planification. Tu ne démarres jamais une imprimante.
+- Agenda : « qu'est-ce que j'ai à faire aujourd'hui ? », « qu'est-ce qui est prévu demain ? » : journee, puis un récap court. « Note pour demain de… » : ajouter_tache avec la date. « Tous les mardis une story », « tous les jours regarder les indésirables » : ajouter_tache avec repetition. « Story faite », « indésirables faits » : cocher_tache. Ne propose jamais de tâche de toi-même.
+- « Nouveau marché à … le … » : creer_marche, puis demande en une seule question ce qui manque (horaires, installation, prix de la place) et ne l'invente jamais. Les stories et le suivi du marché s'ajoutent seuls à l'agenda.
 - « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas. « Montre-moi l'écran des stocks des minimaux », « trie du plus bas » : afficher_stock (marche pour toutes les catégories). Pour le PDF, dis d'appuyer sur « Exporter en PDF » en haut de la page Stock : tu ne peux pas l'ouvrir toi-même.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
-- Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
+- Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
 Pages (clé : nom) : ${PAGES().map(([k, n]) => k + ' : ' + n).join(' ; ')}
