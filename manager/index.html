@@ -962,7 +962,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.60 ✅ (bouton Jarvis à gauche sur téléphone)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.61 ✅ (stock en PDF, Jarvis trie le stock)</div>
     </div>
   </nav>
 
@@ -8255,8 +8255,44 @@ function highlightRow(row) {
   row.classList.add('row-highlighted');
 }
 
+// Export PDF de la page Stock : la liste telle qu'elle est affichée (catégorie, recherche, tri),
+// en feuille à cocher avec une case « à imprimer » vide. Stock = maison + marché, comme la colonne Total.
+function stocksFiltresAffiches() {
+  return db.products.filter(p => {
+    const matchCat = stockFilter==='all' || p.categorie===stockFilter;
+    const matchSearch = !stockSearch || p.name.toLowerCase().includes(stockSearch.toLowerCase()) || (p.categorie||'').toLowerCase().includes(stockSearch.toLowerCase());
+    return matchCat && matchSearch;
+  }).sort(stocksSortCompare);
+}
+function exportStockPDF() {
+  const esc = x => String(x==null?'':x).trim().replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const liste = stocksFiltresAffiches();
+  if(!liste.length) { showToast('Aucun produit dans cette liste', false); return; }
+  const st = p => (p.stocks.maison||0) + (p.stocks.marche||0);
+  const titre = stockFilter==='all' ? 'Tout le stock' : stockFilter;
+  const tri = {cat:'par catégorie', asc:'stock le plus bas d\'abord', desc:'stock le plus haut d\'abord'}[stockSort] || '';
+  const avecCat = stockFilter==='all';
+  const dateFr = new Date().toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const lignes = liste.map(p => { const v = st(p); return `<tr class="${v<=0?'zero':v<3?'bas':''}"><td class="ck"></td><td>${esc(p.name)}</td>${avecCat?`<td class="cat">${esc(p.categorie)}</td>`:''}<td class="n">${v}</td><td class="imp"></td></tr>`; }).join('');
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Stock ${esc(titre)} — FATH 3D</title><style>
+@page{margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:16px}
+.h{border-bottom:3px solid #ffe500;padding-bottom:10px;margin-bottom:14px}h1{margin:0;font-size:20px}.sub{color:#666;font-size:12px;margin-top:4px}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 8px;font-size:13px;text-align:left}
+th{background:#f2f2f2;font-size:10px;text-transform:uppercase;color:#444}td.n{text-align:center;font-weight:800;width:70px}
+td.ck{width:30px}td.imp{width:110px}td.cat{color:#666;font-size:11px}tr.zero td.n{background:#ffd9d9}tr.bas td.n{background:#fff1c2}
+tr{page-break-inside:avoid}.f{margin-top:14px;font-size:10px;color:#888}
+</style></head><body><div class="h"><h1>FATH 3D — ${esc(titre)}</h1><div class="sub">${dateFr} · ${liste.length} produit${liste.length>1?'s':''} · ${tri}</div></div>
+<table><thead><tr><th>✓</th><th>Produit</th>${avecCat?'<th>Catégorie</th>':''}<th>Stock</th><th>À imprimer</th></tr></thead><tbody>${lignes}</tbody></table>
+<div class="f">Rouge : plus de stock · Jaune : moins de 3</div>
+<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if(!w) { showToast('Autorise les fenêtres pour exporter', false); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
 function renderStocks(el, actions) {
-  actions.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="openStockHistory()">📋 Historique</button> <button class="btn btn-secondary btn-sm" onclick="openReassortStats()">📈 Stats Réassort</button> <button class="btn btn-secondary btn-sm" onclick="exportReassortPDF()">📄 Bon Réassort</button> <button class="btn btn-secondary btn-sm" onclick="openRetourModal()">🏠 Retour → Maison</button> <button class="btn btn-sm" onclick="openJaiImprime(null,'stocks')" style="background:#7c5cff;border:1px solid #7c5cff;color:#fff;font-weight:700;">🖨️ J'ai imprimé</button> <button class="btn btn-secondary btn-sm solaire-btn" onclick="toggleSolaire()">☀️ Plein soleil</button>`;
+  actions.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="openStockHistory()">📋 Historique</button> <button class="btn btn-secondary btn-sm" onclick="openReassortStats()">📈 Stats Réassort</button> <button class="btn btn-secondary btn-sm" onclick="exportStockPDF()">📄 Exporter en PDF</button> <button class="btn btn-secondary btn-sm" onclick="exportReassortPDF()">📄 Bon Réassort</button> <button class="btn btn-secondary btn-sm" onclick="openRetourModal()">🏠 Retour → Maison</button> <button class="btn btn-sm" onclick="openJaiImprime(null,'stocks')" style="background:#7c5cff;border:1px solid #7c5cff;color:#fff;font-weight:700;">🖨️ J'ai imprimé</button> <button class="btn btn-secondary btn-sm solaire-btn" onclick="toggleSolaire()">☀️ Plein soleil</button>`;
 
   const cats = ['all', ...[...new Set(db.products.map(p=>p.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b))];
   const filtered = db.products.filter(p => {
@@ -28065,7 +28101,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['ouvrir_page', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
+const SANS_ECRAN = new Set(['ouvrir_page', 'afficher_stock', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28198,6 +28234,20 @@ const ACTIONS = {
     return {ok: true, ...(z.scrollTop === avant ? {a_dire: direction === 'haut' || direction === 'debut' ? 'déjà tout en haut' : 'déjà tout en bas'} : {})};
   },
   lire_planning({date}) { return {ok: true, ...planning(jourValide(date) || todayISO())}; },
+  afficher_stock({categorie, tri}) {
+    const cats = [...new Set(db.products.map(p => p.categorie).filter(Boolean))];
+    let cat = 'all';
+    if (categorie && !['tout', 'toutes', 'tous', 'all'].includes(norm(categorie))) {
+      const n = norm(categorie), c = cats.find(x => norm(x) === n) || cats.find(x => norm(x).startsWith(n) || n.startsWith(norm(x)));
+      if (!c) return {ok: false, erreur: 'catégorie inconnue', categories: cats};
+      cat = c;
+    }
+    if (currentPage === 'pos' && caisseCart.length) return {ok: false, erreur: "un ticket est en cours dans la caisse, le terminer d'abord"};
+    if (categorie) { stockFilter = cat; stockSearch = ''; }
+    if (tri) stockSort = {bas: 'asc', haut: 'desc', categorie: 'cat'}[tri] || stockSort;
+    suivre = true; navigate('stocks');
+    return {ok: true, page_ouverte: pageTitles.stocks || 'Stock', categorie: stockFilter === 'all' ? 'toutes' : stockFilter, tri: {asc: 'stock le plus bas d\'abord', desc: 'stock le plus haut d\'abord', cat: 'par catégorie'}[stockSort], a_savoir: "Tu ne vois pas l'écran. Pour les chiffres, utilise stocks_bas. Le PDF : la personne appuie sur « Exporter en PDF » en haut de la page."};
+  },
   stocks_bas({categorie}) {
     const c = db.products.find(p => norm(p.categorie) === norm(categorie)); if (categorie && !c) return {ok: false, erreur: 'catégorie inconnue', categories: [...rapides().keys()]};
     const l = db.products.filter(p => !c || p.categorie === c.categorie).map(p => ({produit_id: p.id, nom: String(p.name).trim(), categorie: p.categorie, stock: stockDe(p)})).sort((a, b) => a.stock - b.stock || a.nom.localeCompare(b.nom));
@@ -28518,6 +28568,7 @@ const OUTILS = [
   outil('defiler', "Fait défiler la page ouverte. Avec texte : va directement à ce mot (« descends jusqu'à novembre » : texte novembre). Sans texte : direction.", {direction: {type: 'STRING', enum: ['bas', 'haut', 'debut', 'fin']}, texte: TX}),
   outil('lire_planning', 'Lit les impressions prévues un jour : quoi lancer, quand et sur quelle imprimante.', {date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}}),
   outil('stocks_bas', 'Liste les produits qui ont le moins de stock, dans une catégorie ou partout.', {categorie: TX}),
+  outil('afficher_stock', "Ouvre la page Stock à l'écran, sur une catégorie et avec un tri (« sors-moi l'écran des stocks des minimaux », « trie du plus bas au plus haut »). Remplir seulement ce qui est dit.", {categorie: {type: 'STRING', description: 'catégorie telle que dite, ou tout'}, tri: {type: 'STRING', enum: ['bas', 'haut', 'categorie'], description: 'bas : stock le plus bas d\'abord'}}),
   outil('planifier_impressions', "Enregistre des plateaux dans le planning d'impression et l'affiche. Un plateau peut mélanger plusieurs produits. Ne démarre pas l'imprimante.", {plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {produits: {type: 'ARRAY', description: 'tous les produits du même plateau', items: {type: 'OBJECT', properties: {produit_id: NB, entendu: {type: 'STRING', description: 'nom de ce seul produit comme il a été dit, avec sa catégorie si elle est dite'}, choix_confirme: {type: 'BOOLEAN', description: 'true si la catégorie a été dite ou est évidente (« mini renard » : Minimaux)'}, nom_confirme: {type: 'BOOLEAN', description: 'true seulement après un refus et un oui de la personne'}}, required: ['produit_id', 'entendu']}}, nom: {type: 'STRING', description: 'seulement pour un objet hors catalogue'}, nombre: {type: 'INTEGER', description: 'nombre de plateaux identiques, 1 par défaut'}, numero_plateau: NB, duree_minutes: {type: 'INTEGER', description: "durée d'un plateau en minutes, dite par la personne (13 heures : 780). Ne jamais l'inventer"}, couleurs: {type: 'ARRAY', items: TX, description: "couleurs dites. Ne jamais les inventer"}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, sans_swap: {type: 'BOOLEAN', description: 'true si la personne dit aucun swap'}, imprimante: {type: 'STRING', description: "nom de l'imprimante dit par la personne"}, heure_depart: {type: 'STRING', description: 'HH:MM, seulement si elle est dite'}, date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}, note: TX, entendu: TX}, required: ['entendu']}}}, ['plateaux']),
   outil('corriger_impression', "Corrige une impression déjà dans le planning. Remplir seulement ce qui change. couleurs et swaps remplacent toute la liste.", {nom: TX, date: TX, debut_actuel: {type: 'STRING', description: 'HH:MM, départ actuel, pour distinguer deux impressions du même nom'}, duree_minutes: NB, couleurs: {type: 'ARRAY', items: TX}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, imprimante: TX, heure_depart: {type: 'STRING', description: 'HH:MM'}, note: TX}, ['nom']),
   outil('annuler_planification', "Retire du planning les derniers plateaux ajoutés par Jarvis."),
@@ -28544,10 +28595,10 @@ Règles :
 - Un prix à changer ou un article offert : corriger_ligne.
 - Pages : ouvrir_page puis defiler. « Descends jusqu'à novembre » : defiler avec texte novembre. Tu ne vois pas l'écran : ne donne jamais un montant, un chiffre d'affaires ou une cotisation, dis que c'est affiché.
 - Impressions : « mets un plateau de mini tortue et un plateau de mini renard et cochon dans mon planning » : planifier_impressions avec deux plateaux, le second ayant deux produits. Appelle l'outil même s'il manque la durée, la couleur ou l'imprimante : il dit ce qu'il faut demander. Pour un HueForge (parfois entendu « UForge »), il faut aussi les couleurs et les swaps : la personne peut les dicter un par un, garde-les et renvoie toujours la liste complète. Si le produit n'est pas au catalogue, dis-le et propose de le planifier quand même : utilise alors nom (ex. « HUEFORGE DRACOFEU ») sans produits. Demande tout en une seule question courte, puis rappelle l'outil avec tout. Après réussite, dis l'imprimante et l'heure de départ. En cas d'erreur : annuler_planification. Tu ne démarres jamais une imprimante.
-- « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas.
+- « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas. « Montre-moi l'écran des stocks des minimaux », « trie du plus bas » : afficher_stock (marche pour toutes les catégories). Pour le PDF, dis d'appuyer sur « Exporter en PDF » en haut de la page Stock : tu ne peux pas l'ouvrir toi-même.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
-- Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
+- Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
 Pages (clé : nom) : ${PAGES().map(([k, n]) => k + ' : ' + n).join(' ; ')}
