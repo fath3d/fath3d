@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.62 ✅ (agenda du jour, marchés à la voix)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.63 ✅ (agenda : vue semaine)</div>
     </div>
   </nav>
 
@@ -14316,7 +14316,8 @@ function renderPlanningSemaine(el, actions) {
         const rout = routineDuJour(ds);
         const routFait = routineEstFaite(ds);
         const taches = jp.taches || [];
-        const rien = !marcheJour && !rout && taches.length === 0;
+        const extra = tachesDuJour(ds).filter(t => ['rec','marche','commande','acompte'].includes(t.type));
+        const rien = !marcheJour && !rout && taches.length === 0 && !extra.length;
         return `
           <div onclick="planningGoToJour('${ds}')" style="background:var(--card);border:1px solid var(--border);${isToday?'border-color:var(--accent);box-shadow:0 0 6px rgba(255,229,0,.2);':''}border-radius:8px;padding:8px;min-height:180px;cursor:pointer;font-size:11px;">
             <div style="text-align:center;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px;">
@@ -14325,6 +14326,7 @@ function renderPlanningSemaine(el, actions) {
             </div>
             ${marcheJour?`<div style="background:rgba(230,48,48,.14);border-left:3px solid #e63030;border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:#ff9c9c;font-weight:700;">🎪 ${routineEsc(marcheJour.ville||'Marché')}</div>`:''}
             ${rout?`<div style="background:rgba(255,229,0,.09);border-left:3px solid var(--accent);border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${routFait?'var(--muted)':'#f0e6b8'};${routFait?'text-decoration:line-through;':''}">${routineEsc(rout)}</div>`:''}
+            ${extra.map(t => `<div style="background:var(--bg);border-left:3px solid ${t.type==='marche'?'#e67e22':t.info?'#3498db':'#9b59b6'};border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.fait?'var(--muted)':'var(--text)'};${t.fait?'text-decoration:line-through;':''}">${t.icone} ${routineEsc(t.label)}</div>`).join('')}
             ${taches.map(t => `<div style="background:var(--bg);border-left:3px solid #6b6b6b;border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.done?'var(--muted)':'var(--text)'};${t.done?'text-decoration:line-through;':''}">${t.icone||'📝'} ${routineEsc(t.label||'')}</div>`).join('')}
             ${showImp && jp.impressions.length>0 ? `
               <div style="font-size:9px;color:var(--muted);margin-top:6px;border-top:1px solid var(--border);padding-top:4px;">🖨️ ${jp.impressions.length}</div>
@@ -14739,19 +14741,33 @@ function agendaBasculer(date, k){
   const t = tachesDuJour(date).find(x => String(x.k) === String(k));
   if(agendaCocher(date, t)) render(currentPage);
 }
+function agendaVue(v){ try { localStorage.setItem('fath3d_agenda_vue', v); } catch(e){} render(currentPage); }
 function agendaCarteHTML(){
-  const d = todayISO(), l = tachesDuJour(d), aFaire = l.filter(t => !t.info && !t.fait).length;
-  const imp = (((db.planningJour||{})[d]||{}).impressions||[]).filter(i => !i.done).length;
-  const ligne = t => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid ${t.info?'#3498db':t.type==='marche'?'#e67e22':'var(--accent)'};background:var(--bg);border-radius:4px;margin-bottom:4px;font-size:13px;${t.fait?'opacity:.55;':''}">
+  let vue = 'jour'; try { vue = localStorage.getItem('fath3d_agenda_vue') === 'semaine' ? 'semaine' : 'jour'; } catch(e){}
+  const auj = todayISO(), aFaire = tachesDuJour(auj).filter(t => !t.info && !t.fait).length;
+  const ligne = (d, t) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid ${t.info?'#3498db':t.type==='marche'?'#e67e22':'var(--accent)'};background:var(--bg);border-radius:4px;margin-bottom:4px;font-size:13px;${t.fait?'opacity:.55;':''}">
       ${t.info?'<span style="width:16px"></span>':`<input type="checkbox" ${t.fait?'checked':''} onchange="agendaBasculer('${d}','${mqEsc(String(t.k))}')" style="cursor:pointer;width:16px;height:16px;">`}
       <span>${t.icone}</span><span style="flex:1;${t.fait?'text-decoration:line-through;':''}">${mqEsc(t.label)}</span>${t.retard?'<span style="font-size:10px;color:#e67e22;font-weight:700;">en retard</span>':''}</div>`;
+  const nbImp = d => (((db.planningJour||{})[d]||{}).impressions||[]).filter(i => !i.done).length;
+  const marches = d => (db.marches||[]).filter(m => m && m.statut !== 'annule' && m.date && m.date <= d && (m.dateFin || m.date) >= d)
+    .map(m => `<div style="padding:6px 8px;border-left:3px solid #e63030;background:rgba(230,48,48,.1);border-radius:4px;margin-bottom:4px;font-size:13px;font-weight:700;">🎪 Marché : ${mqEsc(String(m.ville||'').trim())}${m.horaires?` <span style="font-weight:400;color:var(--muted);">(${mqEsc(m.horaires)})</span>`:''}</div>`).join('');
+  const jour = (d, l) => { const mk = marches(d); return mk + (l.length ? l.filter(t => !t.fait).concat(l.filter(t => t.fait)).map(t => ligne(d, t)).join('') : mk ? '' : '<div style="color:var(--muted);font-size:13px;padding:2px 0 4px;">Rien de prévu.</div>')
+    + (nbImp(d) ? `<div style="font-size:12px;color:var(--muted);margin:2px 0 4px;">🖨️ ${nbImp(d)} impression${nbImp(d)>1?'s':''} prévue${nbImp(d)>1?'s':''}</div>` : ''); };
+  let corps;
+  if(vue === 'semaine'){
+    corps = Array.from({length:7}, (_, i) => { const x = new Date(auj+'T12:00:00'); x.setDate(x.getDate()+i); return x.toISOString().slice(0,10); }).map((d, i) => {
+      const l = tachesDuJour(d).filter(t => i === 0 || !t.retard), titre = i === 0 ? "Aujourd'hui" : i === 1 ? 'Demain' : agendaDateFr(d).replace(/^./, c => c.toUpperCase());
+      return `<div style="margin-bottom:8px;"><div style="font-size:12px;font-weight:800;color:${i===0?'var(--accent)':'var(--text)'};margin:6px 0 4px;cursor:pointer;" onclick="window._planningJourDate='${d}';window._planningJourMode='jour';navigate('planningJour')">${titre}</div>${jour(d, l)}</div>`;
+    }).join('');
+  } else corps = jour(auj, tachesDuJour(auj));
+  const onglet = (v, n) => `<button class="btn btn-sm ${vue===v?'btn-primary':'btn-secondary'}" onclick="agendaVue('${v}')">${n}</button>`;
   return `<div class="card" style="margin-bottom:14px;border:2px solid var(--accent);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      <div class="card-title" style="margin:0;">✅ À faire aujourd'hui${aFaire?` <span style="color:var(--accent);">(${aFaire})</span>`:''}</div>
-      <button class="btn btn-secondary btn-sm" onclick="window._planningJourDate=todayISO();window._planningJourMode='jour';navigate('planningJour')">Planning du jour →</button>
+      <div class="card-title" style="margin:0;">✅ À faire${aFaire?` <span style="color:var(--accent);">(${aFaire} aujourd'hui)</span>`:''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${onglet('jour', "Aujourd'hui")}${onglet('semaine', 'Semaine')}
+        <button class="btn btn-secondary btn-sm" onclick="window._planningJourDate=todayISO();window._planningJourMode='jour';navigate('planningJour')">Planning →</button></div>
     </div>
-    ${l.length ? l.filter(t => !t.fait).concat(l.filter(t => t.fait)).map(ligne).join('') : '<div style="color:var(--muted);font-size:13px;padding:4px 0;">Rien de prévu aujourd\'hui.</div>'}
-    ${imp ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">🖨️ ${imp} impression${imp>1?'s':''} prévue${imp>1?'s':''} aujourd'hui</div>` : ''}
+    ${corps}
   </div>`;
 }
 
