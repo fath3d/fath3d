@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.65 ✅ (Jarvis ouvre une commande par son nom)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.66 ✅ (dates de paiement boutiques, récap du plus récent)</div>
     </div>
   </nav>
 
@@ -15601,6 +15601,38 @@ function lignePeriodeYM(v, J) {
   if(v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) { const ym = v.date.slice(0, 7); return Number(v.date.slice(8, 10)) >= J ? ym : ymAdd(ym, -1); }
   return moisYM(Number(v.annee) || 2026, v.mois);
 }
+// Dates de paiement (réglage « datesPaiement ») : une période s'arrête au jour du paiement, la suivante commence le lendemain.
+// Avant la première date : le découpage habituel (jour de début du contrat). Après la dernière : période « en cours ».
+function boutiqueDatesPaiement(id) { const c = boutiqueCfg(id); return (c && Array.isArray(c.datesPaiement)) ? [...new Set(c.datesPaiement.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort() : []; }
+function isoAdd(d, n) { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+function periodeReguliere(debutYM, J) { const debut = debutYM + '-' + String(J).padStart(2, '0'); return {debut, fin: isoAdd(ymAdd(debutYM, 1) + '-' + String(J).padStart(2, '0'), -1)}; }
+function periodeDe(id, d) {
+  const J = boutiqueJourContrat(id), P = boutiqueDatesPaiement(id);
+  if(P.length) {
+    const d0 = periodeDe0(P[0], J);
+    if(d >= d0) { for(let k = 0; k < P.length; k++) if(d <= P[k]) return {debut: k ? isoAdd(P[k - 1], 1) : d0, fin: P[k]}; return {debut: isoAdd(P[P.length - 1], 1), fin: null}; }
+  }
+  return periodeReguliere(Number(d.slice(8, 10)) >= J ? d.slice(0, 7) : ymAdd(d.slice(0, 7), -1), J);
+}
+function periodeDe0(p, J) { const ym = Number(p.slice(8, 10)) >= J ? p.slice(0, 7) : ymAdd(p.slice(0, 7), -1); return ym + '-' + String(J).padStart(2, '0'); }
+// Périodes d'une boutique qui commencent dans le mois ym
+function boutiquePeriodesMois(id, ym) {
+  const J = boutiqueJourContrat(id), P = boutiqueDatesPaiement(id);
+  const reg = periodeReguliere(ym, J);
+  if(!P.length) return [reg];
+  const d0 = periodeDe0(P[0], J), res = [];
+  if(reg.debut < d0) res.push(reg);
+  P.forEach((p, k) => { const debut = k ? isoAdd(P[k - 1], 1) : d0; if(debut.slice(0, 7) === ym) res.push({debut, fin: p}); });
+  const der = isoAdd(P[P.length - 1], 1); if(der.slice(0, 7) === ym) res.push({debut: der, fin: null});
+  return res;
+}
+// Date qui range une ligne de vente : sa date, ou à défaut le jour de début du contrat dans son mois
+function ligneDateRef(v, J) { return (v.date && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) ? v.date : moisYM(Number(v.annee) || 2026, v.mois) + '-' + String(J).padStart(2, '0'); }
+function periodeLabel(per) {
+  const f = (d, an) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', an ? {day: 'numeric', month: 'short', year: 'numeric'} : {day: 'numeric', month: 'short'});
+  if(!per.fin) return f(per.debut, false) + ' → en cours';
+  return f(per.debut, per.debut.slice(0, 4) !== per.fin.slice(0, 4)) + ' → ' + f(per.fin, true);
+}
 function periodeContratLabel(ym, J) {
   const d1 = new Date(ym + '-' + String(J).padStart(2, '0') + 'T12:00:00'), d2 = new Date(ymAdd(ym, 1) + '-' + String(J - 1).padStart(2, '0') + 'T12:00:00');
   const f = (d, an) => d.toLocaleDateString('fr-FR', an ? {day: 'numeric', month: 'short', year: 'numeric'} : {day: 'numeric', month: 'short'});
@@ -15655,6 +15687,13 @@ function openReglagesBoutiques() {
         <label style="font-size:11px;color:var(--muted);">Jour de début du contrat (1 = mois calendaire)<br><input type="number" id="rj-${b.id}" min="1" max="28" step="1" value="${boutiqueJourContrat(b.id)}" style="width:90px;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;"></label>
         <button class="btn btn-primary btn-sm" onclick="reglJourContrat('${b.id}')">Enregistrer</button>
       </div>
+      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Dates de paiement</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Si la boutique te paie à des dates qui changent : la période s'arrête le jour du paiement et la suivante commence le lendemain. Laisse vide pour garder le découpage habituel.</div>
+      ${boutiqueDatesPaiement(b.id).map(d => `<div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:3px 0;"><span style="flex:1;">Payé le <strong>${new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'})}</strong></span><button class="btn btn-secondary btn-sm" onclick="reglSupprPaiement('${b.id}','${d}')">✕</button></div>`).join('')}
+      <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin:4px 0 10px;">
+        <label style="font-size:11px;color:var(--muted);">Date du paiement<br><input type="date" id="rp-${b.id}" ${inp}></label>
+        <button class="btn btn-primary btn-sm" onclick="reglAjoutPaiement('${b.id}')">Ajouter</button>
+      </div>
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Loyer mensuel</div>
       ${lLoyers}
       <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;margin:6px 0 12px;">
@@ -15687,6 +15726,19 @@ function reglJourContrat(id) {
   if(!Number.isInteger(j) || j < 1 || j > 28) { showToast('Jour entre 1 et 28', false); return; }
   const c = boutiqueCfgStore(id); if(!c) return;
   c.jourDebutContrat = j;
+  reglFin();
+}
+function reglAjoutPaiement(id) {
+  const d = (document.getElementById('rp-' + id) || {}).value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { showToast('Choisis la date du paiement', false); return; }
+  const c = boutiqueCfgStore(id); if(!c) return;
+  c.datesPaiement = [...new Set([...(c.datesPaiement || []), d])].sort();
+  reglFin();
+}
+function reglSupprPaiement(id, d) {
+  const c = boutiqueCfgStore(id); if(!c) return;
+  if(!confirm('Retirer le paiement du ' + new Date(d + 'T12:00:00').toLocaleDateString('fr-FR') + ' ?')) return;
+  c.datesPaiement = (c.datesPaiement || []).filter(x => x !== d);
   reglFin();
 }
 function reglAjoutLoyer(id) {
@@ -16163,12 +16215,12 @@ function renderBoutiques(el, actions) {
     <!-- Tableau détail par mois : un récap par boutique présente ce mois-là -->
     <div class="card">
       <div class="card-title">Détail des ventes par mois</div>
-      ${MOIS_ORDER.filter(m => ventesByMois[m] || (loyerMois(m) > 0 && recapYM(m) <= ymCourant())).map(m => {
+      ${MOIS_ORDER.filter(m => ventesByMois[m] || (loyerMois(m) > 0 && recapYM(m) <= ymCourant())).reverse().map(m => {
         const recs = recapBoutiquesMois(m, ventesByMois[m] || []);
         if(!recs.length) return '';
         const T = recs.reduce((a, r) => ({loyer: a.loyer + r.loyer, brut: a.brut + r.brut, comm: a.comm + r.comm, net: a.net + r.net}), {loyer: 0, brut: 0, comm: 0, net: 0});
         return `
-        <div style="margin-bottom:22px;">
+        <div style="margin-bottom:22px;" data-recap-mois="${m}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--bg);border-radius:8px;margin-bottom:8px;">
             <strong style="font-size:15px;">${m.charAt(0)+m.slice(1).toLowerCase()} ${recapAnnee()}</strong>
             <div style="display:flex;gap:14px;font-size:11px;color:var(--muted);flex-wrap:wrap;">
@@ -16194,16 +16246,24 @@ function recapBoutiquesMois(m, lignesMois) {
   const ids = [];
   const add = id => { if(id && !ids.includes(id)) ids.push(id); };
   add('boutB'); boutiquesExtra().forEach(b => add(b.id)); lignesMois.forEach(v => add(v.boutique));
-  return ids.map(id => {
-    // Boutique à contrat décalé (ex. Video Gamers du 17 au 16) : une période = un récap, rattachée à son mois de début
-    const J = boutiqueJourContrat(id);
-    const lignes = J > 1 ? (db.boutiquesVentes || []).filter(v => v.boutique === id && lignePeriodeYM(v, J) === ym) : lignesMois.filter(v => v.boutique === id);
-    const echu = J > 1 ? (ym + '-' + String(J).padStart(2, '0') <= todayISO()) : (ym <= ymCourant());
-    const loyer = echu ? boutiqueLoyer(id, ym) : 0;
-    if(!lignes.length && !(loyer > 0)) return null;
-    const brut = moneyB(lignes.reduce((a, v) => a + (Number(v.prixVente) || 0) * (v.qty || 1), 0));
-    const comm = moneyB(lignes.reduce((a, v) => a + (Number(v.comm) || 0), 0));
-    return {id, nom: boutiqueNom(id), periode: J > 1 ? periodeContratLabel(ym, J) : '', couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
+  return ids.flatMap(id => {
+    // Boutique à contrat décalé (ex. Video Gamers du 17 au 16) ou à dates de paiement : une période = un récap, rattachée à son mois de début
+    const J = boutiqueJourContrat(id), P = boutiqueDatesPaiement(id);
+    const mk = (lignes, loyer, periode) => {
+      if(!lignes.length && !(loyer > 0)) return null;
+      const brut = moneyB(lignes.reduce((a, v) => a + (Number(v.prixVente) || 0) * (v.qty || 1), 0));
+      const comm = moneyB(lignes.reduce((a, v) => a + (Number(v.comm) || 0), 0));
+      return {id, nom: boutiqueNom(id), periode, couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
+    };
+    if(J <= 1 && !P.length) {
+      const lignes = lignesMois.filter(v => v.boutique === id);
+      return [mk(lignes, ym <= ymCourant() ? boutiqueLoyer(id, ym) : 0, '')];
+    }
+    const toutes = (db.boutiquesVentes || []).filter(v => v.boutique === id);
+    return boutiquePeriodesMois(id, ym).map(per => {
+      const lignes = toutes.filter(v => periodeDe(id, ligneDateRef(v, J)).debut === per.debut);
+      return mk(lignes, per.debut <= todayISO() ? boutiqueLoyer(id, ym) : 0, periodeLabel(per));
+    });
   }).filter(Boolean);
 }
 function recapLigneHTML(v) {
@@ -16223,7 +16283,7 @@ function recapLigneHTML(v) {
   </tr>`;
 }
 function recapBoutiqueHTML(r) {
-  return `<div style="border:1px solid var(--border);border-left:4px solid ${r.couleur};border-radius:10px;padding:10px 12px;margin:0 0 10px 0;">
+  return `<div data-recap-bout="${r.id}" style="border:1px solid var(--border);border-left:4px solid ${r.couleur};border-radius:10px;padding:10px 12px;margin:0 0 10px 0;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
       <div style="font-size:18px;font-weight:900;color:${r.couleur};">${r.nom}${r.periode ? ` <span style="font-size:13px;font-weight:700;">— ${r.periode}</span>` : ''}</div>
       <div style="display:flex;gap:14px;font-size:12px;flex-wrap:wrap;">
@@ -28237,7 +28297,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
+const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28370,6 +28430,27 @@ const ACTIONS = {
     return {ok: true, ...(z.scrollTop === avant ? {a_dire: direction === 'haut' || direction === 'debut' ? 'déjà tout en haut' : 'déjà tout en bas'} : {})};
   },
   lire_planning({date}) { return {ok: true, ...planning(jourValide(date) || todayISO())}; },
+  voir_recap_boutique({boutique, mois}) {
+    if (currentPage === 'pos' && caisseCart.length) return {ok: false, erreur: "un ticket est en cours dans la caisse, le terminer d'abord"};
+    const bs = [{id: 'boutB', nom: BOUTIQUE_NAMES.boutB}, {id: 'boutA', nom: BOUTIQUE_NAMES.boutA}, {id: 'boutC', nom: 'La Créatique'}].concat(boutiquesExtra().map(b => ({id: b.id, nom: b.nom}))).filter((b, k, l) => b.nom && l.findIndex(x => x.id === b.id) === k);
+    let bid = null;
+    if (boutique) {
+      const w = mots(boutique).filter(x => !['boutique', 'magasin'].includes(x));
+      const l = bs.filter(b => { const m = mots(b.nom); return w.length && w.every(x => m.some(y => y === x || y.startsWith(x) || x.startsWith(y))); });
+      if (l.length !== 1) return {ok: false, erreur: l.length ? 'plusieurs boutiques correspondent' : 'boutique inconnue', boutiques: bs.map(b => b.nom)};
+      bid = l[0].id;
+    }
+    let m = mois ? norm(mois).toUpperCase().split(' ')[0] : MOIS_ORDER[new Date().getMonth()];
+    if (!MOIS_ORDER.includes(m)) return {ok: false, erreur: 'mois inconnu, dire le nom du mois'};
+    suivre = true; navigate('boutiques');
+    const c = document.getElementById('content'), bloc = c && c.querySelector('[data-recap-mois="' + m + '"]');
+    if (!bloc) return {ok: true, page_ouverte: 'Récap boutiques', trouve: false, a_dire: 'rien n\'est affiché pour ce mois-là dans le récap'};
+    const cible = bid ? [...bloc.querySelectorAll('[data-recap-bout="' + bid + '"]')] : [bloc];
+    if (!cible.length) { bloc.scrollIntoView({block: 'start'}); return {ok: true, page_ouverte: 'Récap boutiques', trouve: false, a_dire: 'le mois est affiché, mais cette boutique n\'a rien ce mois-là'}; }
+    cible[0].scrollIntoView({block: 'start'});
+    cible.forEach(e => { const o = e.style.outline; e.style.outline = '3px solid #ffe500'; setTimeout(() => { e.style.outline = o; }, 4000); });
+    return {ok: true, page_ouverte: 'Récap boutiques', trouve: true, a_savoir: "C'est affiché à l'écran. Ne lis aucun montant."};
+  },
   afficher_stock({categorie, tri}) {
     const cats = [...new Set(db.products.map(p => p.categorie).filter(Boolean))];
     let cat = 'all';
@@ -28761,6 +28842,7 @@ const OUTILS = [
   outil('mettre_en_attente', 'Met le panier en attente.'),
   outil('reprendre_ticket', 'Reprend un ticket en attente.', {numero: NB}),
   outil('ouvrir_page', "Ouvre une page de l'application à l'écran (« ouvre-moi le planning du jour », « ouvre l'URSSAF »).", {page: {type: 'STRING', description: 'clé de la page dans la liste des pages'}, date: {type: 'STRING', description: 'AAAA-MM-JJ, seulement pour planningJour'}}, ['page']),
+  outil('voir_recap_boutique', "Ouvre le Récap boutiques et va directement au bloc d'une boutique pour un mois (« montre-moi Arts Complices en décembre »). Sans boutique : le début du mois. Sans mois : le mois en cours.", {boutique: TX, mois: {type: 'STRING', description: 'nom du mois, ex. décembre'}}),
   outil('defiler', "Fait défiler la page ouverte. Avec texte : va directement à ce mot (« descends jusqu'à novembre » : texte novembre). Sans texte : direction.", {direction: {type: 'STRING', enum: ['bas', 'haut', 'debut', 'fin']}, texte: TX}),
   outil('lire_planning', 'Lit les impressions prévues un jour : quoi lancer, quand et sur quelle imprimante.', {date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}}),
   outil('stocks_bas', 'Liste les produits qui ont le moins de stock, dans une catégorie ou partout.', {categorie: TX}),
@@ -28795,6 +28877,7 @@ Règles :
 - « Crée-moi un pack figurine à 50 euros », « article libre bougeoir à 12 » : appelle article_libre. Seulement si la personne demande de créer un article ou dit « article libre » ; « 5 figurines à 15 euros » n'en est pas un, c'est vente_rapide avec quantite 5 ; il n'est pas ajouté au catalogue. S'il manque le prix, demande-le.
 - Si l'écoute hésite entre deux produits, demande lequel. N'invente jamais un produit : utilise seulement les numéros du catalogue.
 - Un prix à changer ou un article offert : corriger_ligne.
+- Récap boutiques, une boutique et un mois (« Arts Complices en décembre », « Video Gamers en novembre ») : voir_recap_boutique, pas defiler.
 - Pages : ouvrir_page puis defiler. « Descends jusqu'à novembre » : defiler avec texte novembre. Tu ne vois pas l'écran : ne donne jamais un montant, un chiffre d'affaires ou une cotisation, dis que c'est affiché.
 - Impressions : « mets un plateau de mini tortue et un plateau de mini renard et cochon dans mon planning » : planifier_impressions avec deux plateaux, le second ayant deux produits. Appelle l'outil même s'il manque la durée, la couleur ou l'imprimante : il dit ce qu'il faut demander. Pour un HueForge (parfois entendu « UForge »), il faut aussi les couleurs et les swaps : la personne peut les dicter un par un, garde-les et renvoie toujours la liste complète. Si le produit n'est pas au catalogue, dis-le et propose de le planifier quand même : utilise alors nom (ex. « HUEFORGE DRACOFEU ») sans produits. Demande tout en une seule question courte, puis rappelle l'outil avec tout. Après réussite, dis l'imprimante et l'heure de départ. En cas d'erreur : annuler_planification. Tu ne démarres jamais une imprimante.
 - Agenda : « qu'est-ce que j'ai à faire aujourd'hui ? », « qu'est-ce qui est prévu demain ? » : journee, puis un récap court. « Note pour demain de… » : ajouter_tache avec la date. « Tous les mardis une story », « tous les jours regarder les indésirables » : ajouter_tache avec repetition. « Story faite », « indésirables faits » : cocher_tache. Ne propose jamais de tâche de toi-même.
