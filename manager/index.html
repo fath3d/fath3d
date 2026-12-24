@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.69 ✅ (+ Article dans le récap boutiques)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.70 ✅ (livre de recettes : plus récent en haut)</div>
     </div>
   </nav>
 
@@ -4109,10 +4109,21 @@ function deleteMarcheAnnee(annee, id) {
 }
 
 // ===================== ARCHIVES 2025 =====================
+// Livre de recettes : à l'écran, le plus récent en haut (au choix) ; le numéro et l'export PDF gardent l'ordre chronologique
+function recettesRecentEnHaut() { return localStorage.getItem('fath3d_recettes_ordre') !== 'ancien'; }
+function recettesAffichage(liste) { const l = liste.map((r, i) => ({r, i})); return recettesRecentEnHaut() ? l.reverse() : l; }
+function recettesBoutonOrdre() {
+  return `<button class="btn btn-secondary btn-sm" onclick="recettesInverserOrdre()" title="Change seulement l'affichage : l'export PDF reste du plus ancien au plus récent">${recettesRecentEnHaut() ? '⬆️ Plus récent en haut' : '⬇️ Plus ancien en haut'}</button>`;
+}
+function recettesInverserOrdre() {
+  localStorage.setItem('fath3d_recettes_ordre', recettesRecentEnHaut() ? 'ancien' : 'recent');
+  render(currentPage);
+}
 function renderRecettesAnnee(el, actions, annee) {
   actions.innerHTML = `
     <button class="btn btn-primary btn-sm" onclick="openAddRecetteAnnee('${annee}')">+ Saisir recette ${annee}</button>
     <button class="btn btn-secondary btn-sm" onclick="exportRecettesAnneePDF('${annee}')">📄 Export PDF</button>
+    ${recettesBoutonOrdre()}
   `;
 
   // Filtrer les recettes de l'année
@@ -4234,7 +4245,7 @@ function renderRecettesAnnee(el, actions, annee) {
         <table>
           <thead><tr><th>#</th><th>Date</th><th>Client / Marché</th><th>Désignation</th><th>Source</th><th>Paiement</th><th>Montant</th><th></th></tr></thead>
           <tbody>
-            ${allRecettes.length>0 ? allRecettes.map((r,i)=>`<tr onclick="highlightRow(this)" style="cursor:pointer;">
+            ${allRecettes.length>0 ? recettesAffichage(allRecettes).map(({r,i})=>`<tr onclick="highlightRow(this)" style="cursor:pointer;">
               <td style="font-family:'Space Mono',monospace;color:var(--muted);font-size:11px;">${String(i+1).padStart(4,'0')}</td>
               <td style="font-size:12px;font-weight:600;">${formatDateMarche(r.date)}</td>
               <td style="font-weight:600;">${r.client}</td>
@@ -12597,7 +12608,7 @@ function doEditSale(id) {
 
 // ===================== RECETTES =====================
 function renderRecettes(el, actions) {
-  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="openAddRecetteManuelle()">+ Saisir recette</button> <button class="btn btn-secondary btn-sm" onclick="exportRecettesPDF()">📄 PDF</button> <button class="btn btn-secondary btn-sm" onclick="exportRecettesCSV()">📊 CSV Excel</button>`;
+  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="openAddRecetteManuelle()">+ Saisir recette</button> <button class="btn btn-secondary btn-sm" onclick="exportRecettesPDF()">📄 PDF</button> ${recettesBoutonOrdre()} <button class="btn btn-secondary btn-sm" onclick="exportRecettesCSV()">📊 CSV Excel</button>`;
 
   if(typeof window.recettesPeriode === 'undefined') window.recettesPeriode = 'annee';
   const periode = window.recettesPeriode;
@@ -12729,7 +12740,7 @@ function renderRecettes(el, actions) {
         <table>
           <thead><tr><th>#</th><th>Date</th><th>Client / Marché</th><th>Désignation</th><th>Source</th><th>Paiement</th><th>Montant</th><th></th></tr></thead>
           <tbody>
-            ${allRecettes.length>0 ? allRecettes.map((r,i)=>`<tr onclick="highlightRow(this)" style="cursor:pointer;">
+            ${allRecettes.length>0 ? recettesAffichage(allRecettes).map(({r,i})=>`<tr onclick="highlightRow(this)" style="cursor:pointer;">
               <td style="font-family:'Space Mono',monospace;color:var(--muted);font-size:11px;">${String(i+1).padStart(4,'0')}</td>
               <td style="font-size:12px;font-weight:600;">${formatDateMarche(r.date)}</td>
               <td style="font-weight:600;">${r.client}</td>
