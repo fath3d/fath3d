@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.66 ✅ (dates de paiement boutiques, récap du plus récent)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.67 ✅ (boutique sans commission)</div>
     </div>
   </nav>
 
@@ -15650,7 +15650,10 @@ function boutiqueCommPct(id, ym, rub) {
   const r = (rub && t.rubriques && t.rubriques[rub] !== undefined && t.rubriques[rub] !== '') ? Number(t.rubriques[rub]) : Number(t.defaut);
   return Number.isFinite(r) ? r : null;
 }
+// Réglage « sansCommission » : on saisit directement ce que la boutique nous verse, commission 0
+function boutiqueSansComm(id) { const c = boutiqueCfg(id); return !!(c && c.sansCommission); }
 function calcBoutiqueComm(id, brut, ym, rub) {
+  if(boutiqueSansComm(id)) return 0;
   const pct = boutiqueCommPct(id, ym, rub);
   return pct === null ? null : Math.round(brut * pct) / 100;
 }
@@ -15687,6 +15690,7 @@ function openReglagesBoutiques() {
         <label style="font-size:11px;color:var(--muted);">Jour de début du contrat (1 = mois calendaire)<br><input type="number" id="rj-${b.id}" min="1" max="28" step="1" value="${boutiqueJourContrat(b.id)}" style="width:90px;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;"></label>
         <button class="btn btn-primary btn-sm" onclick="reglJourContrat('${b.id}')">Enregistrer</button>
       </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:700;margin:0 0 10px;cursor:pointer;"><input type="checkbox" ${boutiqueSansComm(b.id) ? 'checked' : ''} onchange="reglSansComm('${b.id}', this.checked)" style="width:18px;height:18px;margin-top:1px;"><span>Pas de commission : je saisis directement ce que je touche<br><span style="font-size:11px;font-weight:400;color:var(--muted);">Le prix de chaque vente est ce que la boutique te verse. Les taux de commission plus bas ne servent plus pour cette boutique.</span></span></label>
       <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Dates de paiement</div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Si la boutique te paie à des dates qui changent : la période s'arrête le jour du paiement et la suivante commence le lendemain. Laisse vide pour garder le découpage habituel.</div>
       ${boutiqueDatesPaiement(b.id).map(d => `<div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:3px 0;"><span style="flex:1;">Payé le <strong>${new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'})}</strong></span><button class="btn btn-secondary btn-sm" onclick="reglSupprPaiement('${b.id}','${d}')">✕</button></div>`).join('')}
@@ -15726,6 +15730,11 @@ function reglJourContrat(id) {
   if(!Number.isInteger(j) || j < 1 || j > 28) { showToast('Jour entre 1 et 28', false); return; }
   const c = boutiqueCfgStore(id); if(!c) return;
   c.jourDebutContrat = j;
+  reglFin();
+}
+function reglSansComm(id, oui) {
+  const c = boutiqueCfgStore(id); if(!c) return;
+  c.sansCommission = !!oui;
   reglFin();
 }
 function reglAjoutPaiement(id) {
@@ -16333,6 +16342,15 @@ function refreshBoutiqueForm(p) {
     }
   }
   const brut = prix * qty;
+  const sansC = boutiqueSansComm(boutique), cw = document.getElementById(p + '-comm-wrap'), pl = document.getElementById(p + '-prix-lab');
+  if(cw) cw.style.display = sansC ? 'none' : '';
+  if(pl) pl.textContent = sansC ? 'Prix unitaire : ce que tu touches (€)' : 'Prix de vente unitaire (€)';
+  if(sansC) {
+    if(wrap) wrap.style.display = 'none';
+    commInput.dataset.manuel = ''; commInput.value = '0.00';
+    if(netDiv) netDiv.innerHTML = `${qty} × ${prix.toFixed(2)}€ — Tu touches : <strong style="color:var(--accent2);">${brut.toFixed(2)} €</strong>`;
+    return;
+  }
   if(commInput.dataset.manuel !== '1') {
     let c = calcBoutiqueComm(boutique, brut, ym, rub);
     if(c === null) c = +commInput.value || 0;   // boutique archivée : on ne recalcule pas l'historique
@@ -16370,9 +16388,9 @@ function boutiqueFormHtml(p, v) {
     </div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Quantité</label><input type="number" class="form-input" id="${p}-qty" value="${v ? (v.qty || 1) : 1}" min="1" step="1" oninput="refreshBoutiqueForm('${p}')"></div>
-      <div class="form-group"><label class="form-label">Prix de vente unitaire (€)</label><input type="number" class="form-input" id="${p}-prix" value="${v ? (v.prixVente || 0) : 0}" min="0" step="0.50" oninput="refreshBoutiqueForm('${p}')"></div>
+      <div class="form-group"><label class="form-label" id="${p}-prix-lab">Prix de vente unitaire (€)</label><input type="number" class="form-input" id="${p}-prix" value="${v ? (v.prixVente || 0) : 0}" min="0" step="0.50" oninput="refreshBoutiqueForm('${p}')"></div>
     </div>
-    <div class="grid-2">
+    <div class="grid-2" id="${p}-comm-wrap">
       <div class="form-group"><label class="form-label">Commission (€)</label><input type="number" class="form-input" id="${p}-comm" value="${v ? (v.comm || 0) : 0}" min="0" step="0.01" oninput="commManuelle('${p}')"></div>
       <div class="form-group"><label class="form-label">&nbsp;</label>
         <div style="font-size:12px;color:var(--muted);padding:9px 0;">Calculée selon la boutique et le mois (Arts Complices : 10 % partout). Modifiable à la main pour les autres boutiques.</div>
@@ -16400,7 +16418,7 @@ function doAddBoutiqueVente() {
   const moisVal = document.getElementById('bv-mois').value;
   const qty = Math.max(1, parseInt(document.getElementById('bv-qty').value) || 1);
   const prixVal = +document.getElementById('bv-prix').value;
-  const rub = boutiqueRubriques(boutiqueVal).length ? (document.getElementById('bv-rubrique').value || '') : '';
+  const rub = (boutiqueRubriques(boutiqueVal).length && !boutiqueSansComm(boutiqueVal)) ? (document.getElementById('bv-rubrique').value || '') : '';
   const commInput = document.getElementById('bv-comm');
   const manuel = commInput.dataset.manuel === '1';
   // Taux proposé selon boutique / mois / rubrique ; saisie manuelle respectée sauf pour Arts Complices (10 % partout)
@@ -16478,7 +16496,8 @@ function doEditBoutiqueVente(id) {
   v.comm = +document.getElementById('bve-comm').value;
   { const dv = (document.getElementById('bve-date').value || '').trim();
     if(dv) { v.date = dv; v.annee = Number(dv.slice(0, 4)); v.mois = MOIS_ORDER[Number(dv.slice(5, 7)) - 1]; } else delete v.date; }
-  if(boutiqueRubriques(v.boutique).length) v.categorie = document.getElementById('bve-rubrique').value || '';
+  if(boutiqueSansComm(v.boutique)) v.categorie = '';
+  else if(boutiqueRubriques(v.boutique).length) v.categorie = document.getElementById('bve-rubrique').value || '';
   saveData(); closeModal(); showToast('Vente mise à jour ✅', true); render('boutiques');
 }
 
@@ -18432,7 +18451,7 @@ function vgPickProduct(p){
   const rub = t ? t.rub : (map[prod.categorie] || '');
   const prix = t ? t.prix : (Number(prod.price) || 0);
   document.getElementById(p + '-produit').value = String(prod.name || '').toUpperCase();
-  document.getElementById(p + '-prix').value = prix;
+  if(!boutiqueSansComm(document.getElementById(p + '-boutique')?.value)) document.getElementById(p + '-prix').value = prix;   // sans commission : Pat tape ce qu'il touche
   const rs = document.getElementById(p + '-rubrique');
   if(rs && rub && [...rs.options].some(o => o.value === rub)) rs.value = rub;
   boutiqueFormChange(p);
