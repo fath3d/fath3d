@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.72 ✅ (PDF livre de recettes 2025)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.73 ✅ (un livre de recettes par année)</div>
     </div>
   </nav>
 
@@ -12607,7 +12607,7 @@ function doEditSale(id) {
 
 // ===================== RECETTES =====================
 function renderRecettes(el, actions) {
-  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="openAddRecetteManuelle()">+ Saisir recette</button> <button class="btn btn-secondary btn-sm" onclick="exportRecettesPDF()">📄 PDF</button> ${recettesBoutonOrdre()} <button class="btn btn-secondary btn-sm" onclick="exportRecettesCSV()">📊 CSV Excel</button>`;
+  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="openAddRecetteManuelle()">+ Saisir recette</button> <button class="btn btn-secondary btn-sm" onclick="exportRecettesPDF(String(new Date().getFullYear()))">📄 PDF</button> ${recettesBoutonOrdre()} <button class="btn btn-secondary btn-sm" onclick="exportRecettesCSV()">📊 CSV Excel</button>`;
 
   if(typeof window.recettesPeriode === 'undefined') window.recettesPeriode = 'annee';
   const periode = window.recettesPeriode;
@@ -16639,7 +16639,7 @@ function exportRecettesPDF(annee) {
   <div>
     <div class="logo">FATH <span>3D</span></div>
     <div style="font-size:16px;font-weight:bold;margin-top:6px;">Livre des Recettes ${annee || 2026}</div>
-    <div style="font-size:11px;color:#666;margin-top:2px;">Registre chronologique — Auto-entrepreneur · ${annee ? 'Archive ' + annee : 'Toutes sources'}</div>
+    <div style="font-size:11px;color:#666;margin-top:2px;">Registre chronologique — Auto-entrepreneur · ${annee ? 'Année ' + annee : 'Toutes sources'}</div>
   </div>
   <div class="meta">
     Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}<br>
