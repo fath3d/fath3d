@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.68 ✅ (vente boutique à la chaîne)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.69 ✅ (+ Article dans le récap boutiques)</div>
     </div>
   </nav>
 
@@ -16258,11 +16258,11 @@ function recapBoutiquesMois(m, lignesMois) {
   return ids.flatMap(id => {
     // Boutique à contrat décalé (ex. Video Gamers du 17 au 16) ou à dates de paiement : une période = un récap, rattachée à son mois de début
     const J = boutiqueJourContrat(id), P = boutiqueDatesPaiement(id);
-    const mk = (lignes, loyer, periode) => {
+    const mk = (lignes, loyer, periode, debut) => {
       if(!lignes.length && !(loyer > 0)) return null;
       const brut = moneyB(lignes.reduce((a, v) => a + (Number(v.prixVente) || 0) * (v.qty || 1), 0));
       const comm = moneyB(lignes.reduce((a, v) => a + (Number(v.comm) || 0), 0));
-      return {id, nom: boutiqueNom(id), periode, couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
+      return {id, nom: boutiqueNom(id), periode, mois: m, debut: debut || '', couleur: recapBoutiqueCouleur(id), lignes, loyer: moneyB(loyer), brut, comm, net: moneyB(brut - comm - loyer)};
     };
     if(J <= 1 && !P.length) {
       const lignes = lignesMois.filter(v => v.boutique === id);
@@ -16271,7 +16271,7 @@ function recapBoutiquesMois(m, lignesMois) {
     const toutes = (db.boutiquesVentes || []).filter(v => v.boutique === id);
     return boutiquePeriodesMois(id, ym).map(per => {
       const lignes = toutes.filter(v => periodeDe(id, ligneDateRef(v, J)).debut === per.debut);
-      return mk(lignes, per.debut <= todayISO() ? boutiqueLoyer(id, ym) : 0, periodeLabel(per));
+      return mk(lignes, per.debut <= todayISO() ? boutiqueLoyer(id, ym) : 0, periodeLabel(per), per.debut === ym + '-' + String(J).padStart(2, '0') ? '' : per.debut);
     });
   }).filter(Boolean);
 }
@@ -16291,10 +16291,15 @@ function recapLigneHTML(v) {
     </td>
   </tr>`;
 }
+// « + Article » : le formulaire de vente déjà réglé sur cette boutique et ce mois (et la période pour une boutique à dates de paiement)
+function recapAjoutArticle(id, mois, debut) {
+  window._lastBoutique = id; window._lastBoutiqueMois = mois; window._lastBoutiqueAnnee = recapAnnee(); window._lastBoutiqueDate = debut || '';
+  openAddBoutiqueVente();
+}
 function recapBoutiqueHTML(r) {
   return `<div data-recap-bout="${r.id}" style="border:1px solid var(--border);border-left:4px solid ${r.couleur};border-radius:10px;padding:10px 12px;margin:0 0 10px 0;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
-      <div style="font-size:18px;font-weight:900;color:${r.couleur};">${r.nom}${r.periode ? ` <span style="font-size:13px;font-weight:700;">— ${r.periode}</span>` : ''}</div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div style="font-size:18px;font-weight:900;color:${r.couleur};">${r.nom}${r.periode ? ` <span style="font-size:13px;font-weight:700;">— ${r.periode}</span>` : ''}</div>${boutiqueCfg(r.id) && r.mois ? `<button class="btn btn-secondary btn-sm" onclick="recapAjoutArticle('${r.id}','${r.mois}','${r.debut || ''}')" title="Ajouter une vente pour ${String(r.nom).replace(/'/g, '')} ce mois-ci">+ Article</button>` : ''}</div>
       <div style="display:flex;gap:14px;font-size:12px;flex-wrap:wrap;">
         <span style="color:var(--muted);">Loyer : <strong style="color:var(--danger);">${r.loyer>0?'-':''}${r.loyer.toFixed(2)}€</strong></span>
         <span style="color:var(--muted);">Brut : <strong style="color:var(--text);">${r.brut.toFixed(2)}€</strong></span>
