@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.67 ✅ (boutique sans commission)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.68 ✅ (vente boutique à la chaîne)</div>
     </div>
   </nav>
 
@@ -16364,7 +16364,7 @@ function updateCommFieldEdit() { refreshBoutiqueForm('bve'); }
 
 function boutiqueFormHtml(p, v) {
   const lastMois = v ? v.mois : (window._lastBoutiqueMois || MOIS_ORDER[0]);
-  const bq = v ? v.boutique : 'boutB';
+  const bq = v ? v.boutique : (window._lastBoutique || 'boutB');   // saisie à la chaîne : reprend la boutique de la vente précédente
   return `
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Boutique</label>
@@ -16378,7 +16378,7 @@ function boutiqueFormHtml(p, v) {
         </select>
       </div>
     </div>
-    <div class="form-group"><label class="form-label">Date de la vente <span style="color:var(--muted);font-size:10px;">(facultatif — sert à la période de contrat de Video Gamers, du 17 au 16 ; si remplie, le mois ci-dessus suit cette date)</span></label><input type="date" class="form-input" id="${p}-date" value="${v && v.date ? v.date : ''}"></div>
+    <div class="form-group"><label class="form-label">Date de la vente <span style="color:var(--muted);font-size:10px;">(facultatif — sert à la période de contrat de Video Gamers, du 17 au 16 ; si remplie, le mois ci-dessus suit cette date)</span></label><input type="date" class="form-input" id="${p}-date" value="${v ? (v.date || '') : (window._lastBoutiqueDate || '')}"></div>
     <div class="form-group"><label class="form-label">Produit</label><input class="form-input" id="${p}-produit" ${v ? `value="${v.produit || ''}"` : 'placeholder="Ex: DRAGON CHINOIS"'}></div>
     <div class="form-group" id="${p}-vgprod-wrap" style="display:none;"><label class="form-label">Produit du stock Video Gamers <span style="color:var(--muted);font-size:10px;">(le stock baisse à l'enregistrement)</span></label>
       <select class="form-select" id="${p}-vgprod" data-init="${v ? (v.productId || '') : ''}" onchange="vgPickProduct('${p}')"></select>
@@ -16426,6 +16426,7 @@ function doAddBoutiqueVente() {
   if(commVal === null || (manuel && boutiqueVal !== 'boutB')) commVal = +commInput.value || 0;
   window._lastBoutiqueMois = moisVal;   // mémorise le dernier mois choisi
   const dVente = (document.getElementById('bv-date').value || '').trim();
+  window._lastBoutique = boutiqueVal; window._lastBoutiqueDate = dVente; window._lastBoutiqueAnnee = Number(document.getElementById('bv-year').value) || 0;
   const v = {
     annee: Number(document.getElementById("bv-year").value), recapEligible: true,
     id: db.nextBoutiqueVenteId++,
@@ -23072,7 +23073,7 @@ body.solaire :is(input,select,textarea,button):focus-visible{outline:3px solid #
   window.confirmBoutiqueFirstSync=function(){const g=migrationGroup(),rows=groupRows(g,true);if(!validGroup(g)||!rows.length||conflicts(g,rows).length||(db.recapProtectedKeys||[]).includes(groupKey(g)))return;if(!confirm(`Confirmer que ${g.mois} ${g.annee} n’est pas déjà comptabilisé ? Une ligne de ${recapMontant(g,rows).toFixed(2)} € (${recapBrut(g)?'brut':'net'}) sera créée le ${dateFor(g)}.`))return;rows.forEach(v=>{v.annee=g.annee;v.recapEligible=true;});saveData();closeModal();render('boutiques');showToast('Récapitulatif synchronisé',true);};
   const baseRenderBoutiques=renderBoutiques;window.renderBoutiques=function(el,actions){baseRenderBoutiques(el,actions);actions.insertAdjacentHTML('beforeend',' <button class="btn btn-secondary btn-sm" onclick="openBoutiqueFirstSync()">Première synchronisation</button> <button class="btn btn-secondary btn-sm" onclick="openNouvelleBoutique()">+ Nouvelle boutique</button> <button class="btn btn-secondary btn-sm" onclick="openReglagesBoutiques()">⚙️ Réglages boutiques</button> <button class="btn btn-secondary btn-sm" onclick="openTransfertVG()">📦 Transfert Marché → Video Gamers</button>');const year=document.createElement('input');year.type='number';year.min=2020;year.max=2100;year.className='form-input';year.style.width='110px';year.value=window.managerRecapYear||new Date().getFullYear();year.setAttribute('aria-label','Année du récap');year.onchange=()=>{if(year.checkValidity()){window.managerRecapYear=Number(year.value);render('boutiques');}};actions.appendChild(year);const p=document.createElement('p');p.textContent='Les nouveaux détails créent une ligne AUTO au brut (prix payé par le client, commission comprise). Les anciens détails nécessitent la première synchronisation. Une vente historique possible bloque la création pour éviter un doublon.';el.prepend(p);};
   function addYear(prefix,year){const div=document.createElement('div');div.className='form-group';div.innerHTML=`<label class="form-label" for="${prefix}-year">Année du récap</label><input class="form-input" id="${prefix}-year" type="number" min="2020" max="2100" value="${year||''}" oninput="boutiqueFormChange('${prefix}')" required>`;document.querySelector('#modal-content .modal-actions').before(div);}
-  const baseOpenAdd=openAddBoutiqueVente;window.openAddBoutiqueVente=function(){baseOpenAdd();addYear('bv',window.managerRecapYear||new Date().getFullYear());};
+  const baseOpenAdd=openAddBoutiqueVente;window.openAddBoutiqueVente=function(){baseOpenAdd();addYear('bv',window._lastBoutiqueAnnee||window.managerRecapYear||new Date().getFullYear());};
   const baseOpenEdit=openEditBoutiqueVente;window.openEditBoutiqueVente=function(id){baseOpenEdit(id);addYear('bve',(db.boutiquesVentes||[]).find(v=>v.id===id)?.annee);};
   function validDetail(prefix){const year=Number(document.getElementById(prefix+'-year').value),qty=Number(document.getElementById(prefix+'-qty').value),price=Number(document.getElementById(prefix+'-prix').value),comm=Number(document.getElementById(prefix+'-comm').value);if(!Number.isInteger(year)||year<2020||year>2100||!Number.isInteger(qty)||qty<1||![price,comm].every(n=>Number.isFinite(n)&&n>=0)||comm>price*qty){showToast('Vérifie année, quantité, prix et commission',false);return false;}return true;}
   const baseAdd=doAddBoutiqueVente;window.doAddBoutiqueVente=function(){if(validDetail('bv'))baseAdd();};
