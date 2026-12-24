@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.70 ✅ (livre de recettes : plus récent en haut)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.71 ✅ (PDF plus lisibles)</div>
     </div>
   </nav>
 
@@ -8045,7 +8045,7 @@ ${categoriesHtml}
 <script>window.onload=function(){window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], {type:'text/html'});
+  const blob = new Blob([pdfLisible(html)], {type:'text/html'});
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if(!win) showToast('Autorisez les popups pour imprimer !', false);
@@ -8300,7 +8300,7 @@ tr{page-break-inside:avoid}.f{margin-top:14px;font-size:10px;color:#888}
 <script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`;
   const w = window.open('', '_blank');
   if(!w) { showToast('Autorise les fenêtres pour exporter', false); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  w.document.open(); w.document.write(pdfLisible(html)); w.document.close();
 }
 
 function renderStocks(el, actions) {
@@ -16530,6 +16530,36 @@ function adjBoutiqueVente(id, delta) {
 
 
 // ===================== PDF EXPORT =====================
+// PDF plus lisibles (même imprimés en noir et blanc) : une ligne sur deux en gris, fonds imprimés
+const PDF_LISIBLE_CSS = `
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :where(table tbody tr:nth-child(even)) > td { background: #ececec; }
+  :where(table tbody) td { border-bottom: 1px solid #d6d6d6; }
+  tr.pdf-mois td { background: linear-gradient(90deg, #3a3a3a 0%, #8a8a8a 55%, #e0e0e0 100%) !important; color: #fff; font-weight: 900; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; padding: 6px 8px; border: none; }
+  tr.pdf-mois { break-after: avoid; page-break-after: avoid; }
+  tr.pdf-sous td { background: #fff3b0 !important; font-weight: bold; border-top: 2px solid #ffe500; }
+`;
+function pdfLisible(html) {
+  html = String(html).replace(/tr:nth-child\(even\) td \{ ?background: ?#f9f9f9; ?\}/g, '');
+  const k = html.indexOf('</style>');
+  return k < 0 ? html.replace('</head>', `<style>${PDF_LISIBLE_CSS}</style></head>`) : html.slice(0, k) + PDF_LISIBLE_CSS + html.slice(k);
+}
+// Livre de recettes en PDF : un bandeau en dégradé au début de chaque mois et le total du mois à la fin (numéros inchangés)
+function pdfRecettesParMois(liste, ligne, nbCol) {
+  const noms = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  const groupes = [];
+  liste.forEach((r, i) => {
+    const k = String(r.date || '').slice(0, 7);
+    let g = groupes[groupes.length - 1];
+    if(!g || g.k !== k){ g = {k, lignes: [], total: 0}; groupes.push(g); }
+    g.lignes.push(ligne(r, i)); g.total += Number(r.total) || 0;
+  });
+  return groupes.map(g => {
+    const m = Number(g.k.slice(5, 7));
+    const nom = m >= 1 && m <= 12 ? `${noms[m - 1]} ${g.k.slice(0, 4)}` : 'Sans date';
+    return `<tbody><tr class="pdf-mois"><td colspan="${nbCol}">${nom}</td></tr></tbody><tbody>${g.lignes.join('')}</tbody><tbody><tr class="pdf-sous"><td colspan="${nbCol - 1}" style="text-align:right;">Total ${nom.toLowerCase()}</td><td style="text-align:right;">${g.total.toFixed(2)} €</td></tr></tbody>`;
+  }).join('');
+}
 function exportRecettesPDF() {
   // Livre de Recettes : Ventes Boutiques + Ventes en Ligne + Recettes Manuelles
   const allRecettes = [];
@@ -16563,7 +16593,7 @@ function exportRecettesPDF() {
 
   const sourceColor = s => s==='Btq de Véro'?'#ff6a00':s==='Arts Complices'?'#e63030':s==='Marché'?'#27ae60':s==='Autre'||s==='Manuel'?'#ffe500':'#9b59b6';
 
-  const rows = allRecettes.map((r,i) => `
+  const ligneRecette = (r,i) => `
     <tr>
       <td style="color:#888;font-size:10px;">${String(i+1).padStart(4,'0')}</td>
       <td>${r.date}</td>
@@ -16573,7 +16603,8 @@ function exportRecettesPDF() {
       <td>${r.payment}</td>
       <td style="text-align:right;font-weight:bold;">${r.total.toFixed(2)} €</td>
     </tr>
-  `).join('');
+  `;
+  const rows = pdfRecettesParMois(allRecettes, ligneRecette, 7);
 
   const html = `<!DOCTYPE html>
 <html lang="fr">
@@ -16655,8 +16686,8 @@ function exportRecettesPDF() {
       <th>#</th><th>Date</th><th>Client / Marché</th><th>Désignation</th><th>Canal</th><th>Paiement</th><th style="text-align:right">Montant</th>
     </tr>
   </thead>
+  ${rows}
   <tbody>
-    ${rows}
     <tr class="total-row">
       <td colspan="6" style="text-align:right;">TOTAL GÉNÉRAL</td>
       <td style="text-align:right;">${totalCA.toFixed(2)} €</td>
@@ -16671,7 +16702,7 @@ function exportRecettesPDF() {
 </body>
 </html>`;
 
-  const blob = new Blob([html], {type: 'text/html'});
+  const blob = new Blob([pdfLisible(html)], {type: 'text/html'});
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if(!win) showToast('Autorisez les popups pour exporter !', false);
@@ -16807,7 +16838,7 @@ function exportURSSAFPDF() {
 <script>window.onload=function(){window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], {type:'text/html'});
+  const blob = new Blob([pdfLisible(html)], {type:'text/html'});
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if(!win) showToast('Autorisez les popups pour exporter !', false);
@@ -16932,7 +16963,7 @@ ${Object.entries(byDest).map(([dest, items]) => `
 </body>
 </html>`;
 
-  const blob = new Blob([html], {type:'text/html'});
+  const blob = new Blob([pdfLisible(html)], {type:'text/html'});
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if(!win) showToast('Autorisez les popups pour exporter !', false);
@@ -20488,7 +20519,7 @@ ${categoriesHtml}
 <script>window.onload=function(){window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], {type:'text/html'});
+  const blob = new Blob([pdfLisible(html)], {type:'text/html'});
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if(!win) showToast('Autorisez les popups pour imprimer !', false);
