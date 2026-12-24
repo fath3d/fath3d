@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.63 ✅ (agenda : vue semaine)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.64 ✅ (semaine en cases, icônes)</div>
     </div>
   </nav>
 
@@ -14326,8 +14326,8 @@ function renderPlanningSemaine(el, actions) {
             </div>
             ${marcheJour?`<div style="background:rgba(230,48,48,.14);border-left:3px solid #e63030;border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:#ff9c9c;font-weight:700;">🎪 ${routineEsc(marcheJour.ville||'Marché')}</div>`:''}
             ${rout?`<div style="background:rgba(255,229,0,.09);border-left:3px solid var(--accent);border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${routFait?'var(--muted)':'#f0e6b8'};${routFait?'text-decoration:line-through;':''}">${routineEsc(rout)}</div>`:''}
-            ${extra.map(t => `<div style="background:var(--bg);border-left:3px solid ${t.type==='marche'?'#e67e22':t.info?'#3498db':'#9b59b6'};border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.fait?'var(--muted)':'var(--text)'};${t.fait?'text-decoration:line-through;':''}">${t.icone} ${routineEsc(t.label)}</div>`).join('')}
-            ${taches.map(t => `<div style="background:var(--bg);border-left:3px solid #6b6b6b;border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.done?'var(--muted)':'var(--text)'};${t.done?'text-decoration:line-through;':''}">${t.icone||'📝'} ${routineEsc(t.label||'')}</div>`).join('')}
+            ${extra.map(t => `<div style="background:var(--bg);border-left:3px solid ${t.type==='marche'?'#e67e22':t.info?'#3498db':'#9b59b6'};border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.fait?'var(--muted)':'var(--text)'};${t.fait?'text-decoration:line-through;':''}">${t.icone} ${routineEsc(t.court||t.label)}</div>`).join('')}
+            ${taches.map(t => `<div style="background:var(--bg);border-left:3px solid #6b6b6b;border-radius:4px;padding:4px 5px;margin-bottom:4px;font-size:10px;color:${t.done?'var(--muted)':'var(--text)'};${t.done?'text-decoration:line-through;':''}">${agendaIcone(t.label, t.icone||'📝')} ${routineEsc(t.label||'')}</div>`).join('')}
             ${showImp && jp.impressions.length>0 ? `
               <div style="font-size:9px;color:var(--muted);margin-top:6px;border-top:1px solid var(--border);padding-top:4px;">🖨️ ${jp.impressions.length}</div>
               ${jp.impressions.map(imp => `<div style="background:var(--bg);border-radius:3px;padding:3px 5px;margin-top:3px;font-size:9px;border-left:2px solid ${(db.printersConfig||[]).find(p=>p.key===imp.printer)?.color||'var(--accent)'};color:var(--muted);">${routineEsc(String(imp.nom||'Impression').substring(0,26))}</div>`).join('')}
@@ -14712,20 +14712,38 @@ function tachesMarchesDuJour(date){
   });
   return l;
 }
+// Icône d'une tâche d'après ses mots (si aucune icône n'a été choisie à la main).
+const AGENDA_ICONES_DEFAUT = ['🔁','🔄','📝','🗓️',''];
+function agendaIcone(label, actuelle){
+  if(actuelle && !AGENDA_ICONES_DEFAUT.includes(actuelle)) return actuelle;
+  const t = String(label||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const regles = [
+    [/recherche.*marche|nouveaux? marches?|\bmuse\b/, '🔍'],
+    [/mail|courriel|indesirable|spam|outlook/, '✉️'],
+    [/stor(y|ies)|reel|\bpost|publi|reseau|insta|facebook|tiktok/, '📱'],
+    [/livr/, '🚚'],
+    [/imprim|impression|plateau|filament/, '🖨️'],
+    [/factur|compta|urssaf|declaration|recette|inventaire/, '🧾'],
+    [/remerci/, '🙏'],
+    [/\bsac\b|valise|preparer le|charger/, '🎒']
+  ];
+  for(const [re, ic] of regles) if(re.test(t)) return ic;
+  return actuelle || '📝';
+}
 function tachesDuJour(date){
   routineInit();
   const fait = (date && db.recurrenceDone && db.recurrenceDone[date]) || {}, l = [];
   const rt = routineDuJour(date);
-  if(rt) l.push({type:'routine', k:'routine', icone:'🗓️', label:rt, fait:routineEstFaite(date)});
-  recurrencesDuJour(date).forEach(r => l.push({type:'rec', k:r.id, icone:r.icone||'🔁', label:r.label, fait:fait[r.id] === true}));
+  if(rt) l.push({type:'routine', k:'routine', icone:agendaIcone(rt, '🗓️'), label:rt, fait:routineEstFaite(date)});
+  recurrencesDuJour(date).forEach(r => l.push({type:'rec', k:r.id, icone:agendaIcone(r.label, r.icone||'🔁'), label:r.label, fait:fait[r.id] === true}));
   tachesMarchesDuJour(date).forEach(t => l.push({type:'marche', k:t.k, icone:t.icone, label:t.label, fait:fait[t.k] === true}));
   for(let n = 7; n >= 0; n--){   // tâches notées : celles du jour, et celles pas faites des 7 derniers jours
     const d = new Date(date+'T12:00:00'); d.setDate(d.getDate() - n);
     const iso = d.toISOString().slice(0,10), j = (db.planningJour||{})[iso];
-    ((j && j.taches) || []).forEach((t, i) => { if(n === 0 || !t.done) l.push({type:'tache', k:iso+'#'+i, jour:iso, idx:i, icone:t.icone||'📝', label:t.label, fait:!!t.done, retard:n > 0}); });
+    ((j && j.taches) || []).forEach((t, i) => { if(n === 0 || !t.done) l.push({type:'tache', k:iso+'#'+i, jour:iso, idx:i, icone:agendaIcone(t.label, t.icone||'📝'), label:t.label, fait:!!t.done, retard:n > 0}); });
   }
-  cmdListe().filter(c => c.date === date && !['livree','annulee'].includes(c.etape)).forEach(c => l.push({type:'commande', k:'c'+c.id, icone:'📦', label:'Livrer la commande n° '+c.num+' : '+(c.produit||'')+(c.client?' pour '+c.client:'')+(c.heure?' à '+c.heure:''), info:true}));
-  (db.acomptes||[]).filter(a => !a.livre && a.dateLivraison === date).forEach(a => l.push({type:'acompte', k:'a'+a.id, icone:'📦', label:'Livraison acompte : '+(a.nom||''), info:true}));
+  cmdListe().filter(c => c.date === date && !['livree','annulee'].includes(c.etape)).forEach(c => l.push({type:'commande', k:'c'+c.id, icone:'🚚', court:(c.heure?c.heure+' ':'')+(c.produit||'Commande')+(c.client?' — '+c.client:''), label:'Livrer la commande n° '+c.num+' : '+(c.produit||'')+(c.client?' pour '+c.client:'')+(c.heure?' à '+c.heure:''), info:true}));
+  (db.acomptes||[]).filter(a => !a.livre && a.dateLivraison === date).forEach(a => l.push({type:'acompte', k:'a'+a.id, icone:'🚚', label:'Livraison acompte : '+(a.nom||''), court:'Acompte — '+(a.nom||''), info:true}));
   return l;
 }
 function agendaCocher(date, t, oui){
@@ -14745,24 +14763,38 @@ function agendaVue(v){ try { localStorage.setItem('fath3d_agenda_vue', v); } cat
 function agendaCarteHTML(){
   let vue = 'jour'; try { vue = localStorage.getItem('fath3d_agenda_vue') === 'semaine' ? 'semaine' : 'jour'; } catch(e){}
   const auj = todayISO(), aFaire = tachesDuJour(auj).filter(t => !t.info && !t.fait).length;
-  const ligne = (d, t) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid ${t.info?'#3498db':t.type==='marche'?'#e67e22':'var(--accent)'};background:var(--bg);border-radius:4px;margin-bottom:4px;font-size:13px;${t.fait?'opacity:.55;':''}">
-      ${t.info?'<span style="width:16px"></span>':`<input type="checkbox" ${t.fait?'checked':''} onchange="agendaBasculer('${d}','${mqEsc(String(t.k))}')" style="cursor:pointer;width:16px;height:16px;">`}
-      <span>${t.icone}</span><span style="flex:1;${t.fait?'text-decoration:line-through;':''}">${mqEsc(t.label)}</span>${t.retard?'<span style="font-size:10px;color:#e67e22;font-weight:700;">en retard</span>':''}</div>`;
+  const revient = t => (t.type === 'rec' || t.type === 'routine') ? ' <span style="color:var(--muted);font-size:11px;" title="Revient régulièrement">↻</span>' : '';
+  const caseHTML = (d, t, px) => t.info ? `<span style="width:${px}px;flex:none;"></span>` : `<input type="checkbox" ${t.fait?'checked':''} onchange="agendaBasculer('${d}','${mqEsc(String(t.k))}')" style="cursor:pointer;width:${px}px;height:${px}px;flex:none;margin:1px 0 0;">`;
+  const texte = t => t.info ? `<span style="color:#7cc4ff;">${mqEsc(t.court||t.label)}</span>` : `${mqEsc(t.label)}${revient(t)}`;
+  const retard = t => t.retard ? ' <span style="font-size:10px;color:#e67e22;font-weight:700;white-space:nowrap;">en retard</span>' : '';
+  const trier = l => l.filter(t => !t.fait).concat(l.filter(t => t.fait));
   const nbImp = d => (((db.planningJour||{})[d]||{}).impressions||[]).filter(i => !i.done).length;
-  const marches = d => (db.marches||[]).filter(m => m && m.statut !== 'annule' && m.date && m.date <= d && (m.dateFin || m.date) >= d)
-    .map(m => `<div style="padding:6px 8px;border-left:3px solid #e63030;background:rgba(230,48,48,.1);border-radius:4px;margin-bottom:4px;font-size:13px;font-weight:700;">🎪 Marché : ${mqEsc(String(m.ville||'').trim())}${m.horaires?` <span style="font-weight:400;color:var(--muted);">(${mqEsc(m.horaires)})</span>`:''}</div>`).join('');
-  const jour = (d, l) => { const mk = marches(d); return mk + (l.length ? l.filter(t => !t.fait).concat(l.filter(t => t.fait)).map(t => ligne(d, t)).join('') : mk ? '' : '<div style="color:var(--muted);font-size:13px;padding:2px 0 4px;">Rien de prévu.</div>')
-    + (nbImp(d) ? `<div style="font-size:12px;color:var(--muted);margin:2px 0 4px;">🖨️ ${nbImp(d)} impression${nbImp(d)>1?'s':''} prévue${nbImp(d)>1?'s':''}</div>` : ''); };
+  const impHTML = (d, fs) => nbImp(d) ? `<div style="font-size:${fs}px;color:var(--muted);margin-top:3px;">🖨️ ${nbImp(d)} impression${nbImp(d)>1?'s':''} prévue${nbImp(d)>1?'s':''}</div>` : '';
+  const marchesDe = d => (db.marches||[]).filter(m => m && m.statut !== 'annule' && m.date && m.date <= d && (m.dateFin || m.date) >= d);
   let corps;
   if(vue === 'semaine'){
-    corps = Array.from({length:7}, (_, i) => { const x = new Date(auj+'T12:00:00'); x.setDate(x.getDate()+i); return x.toISOString().slice(0,10); }).map((d, i) => {
-      const l = tachesDuJour(d).filter(t => i === 0 || !t.retard), titre = i === 0 ? "Aujourd'hui" : i === 1 ? 'Demain' : agendaDateFr(d).replace(/^./, c => c.toUpperCase());
-      return `<div style="margin-bottom:8px;"><div style="font-size:12px;font-weight:800;color:${i===0?'var(--accent)':'var(--text)'};margin:6px 0 4px;cursor:pointer;" onclick="window._planningJourDate='${d}';window._planningJourMode='jour';navigate('planningJour')">${titre}</div>${jour(d, l)}</div>`;
-    }).join('');
-  } else corps = jour(auj, tachesDuJour(auj));
+    const jours = Array.from({length:7}, (_, i) => { const x = new Date(auj+'T12:00:00'); x.setDate(x.getDate()+i); return x.toISOString().slice(0,10); });
+    corps = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;">` + jours.map((d, i) => {
+      const l = trier(tachesDuJour(d).filter(t => i === 0 || !t.retard)), x = new Date(d+'T12:00:00');
+      const nomJour = x.toLocaleDateString('fr-FR', {weekday:'long'}).replace(/^./, c => c.toUpperCase());
+      const titre = i === 0 ? "Aujourd'hui" : i === 1 ? 'Demain' : nomJour;
+      const sous = (i < 2 ? x.toLocaleDateString('fr-FR', {weekday:'short'}) + ' ' + x.getDate() : x.getDate() + ' ' + x.toLocaleDateString('fr-FR', {month:'short'})).toUpperCase();
+      const mk = marchesDe(d).map(m => `<div style="font-size:12.5px;font-weight:700;color:#ff8a8a;padding:3px 0;">🎪 ${mqEsc(String(m.ville||'Marché').trim())}${m.horaires?` <span style="font-weight:400;color:var(--muted);">${mqEsc(m.horaires)}</span>`:''}</div>`).join('');
+      const lignes = l.map(t => `<div style="display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.3;padding:3px 0;${t.fait?'opacity:.5;':''}">${caseHTML(d, t, 14)}<span style="flex:none;">${t.icone}</span><span style="flex:1;${t.fait?'text-decoration:line-through;':''}">${texte(t)}${retard(t)}</span></div>`).join('');
+      const vide = !mk && !l.length && !nbImp(d) ? '<div style="font-size:12px;color:var(--muted);font-style:italic;">Rien de prévu</div>' : '';
+      return `<div style="background:var(--bg);border:1px solid ${i===0?'var(--accent)':'var(--border)'};border-radius:9px;padding:8px 9px;">
+        <div onclick="window._planningJourDate='${d}';window._planningJourMode='jour';navigate('planningJour')" style="cursor:pointer;display:flex;gap:6px;align-items:baseline;font-size:15px;font-weight:900;color:${i===0?'var(--accent)':'var(--text)'};margin-bottom:6px;padding-bottom:4px;border-bottom:2px solid var(--accent);">${titre} <span style="font-size:11px;font-weight:700;color:var(--accent);">${sous}</span></div>
+        ${mk}${lignes}${vide}${impHTML(d, 11.5)}</div>`;
+    }).join('') + `</div>`;
+  } else {
+    const l = trier(tachesDuJour(auj));
+    const mk = marchesDe(auj).map(m => `<div style="padding:6px 8px;border-left:3px solid #e63030;background:rgba(230,48,48,.1);border-radius:4px;margin-bottom:4px;font-size:13px;font-weight:700;">🎪 Marché : ${mqEsc(String(m.ville||'').trim())}${m.horaires?` <span style="font-weight:400;color:var(--muted);">(${mqEsc(m.horaires)})</span>`:''}</div>`).join('');
+    corps = mk + (l.length ? l.map(t => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-left:3px solid ${t.info?'#3498db':t.type==='marche'?'#e67e22':'var(--accent)'};background:var(--bg);border-radius:4px;margin-bottom:4px;font-size:13px;${t.fait?'opacity:.55;':''}">${caseHTML(auj, t, 16)}<span>${t.icone}</span><span style="flex:1;${t.fait?'text-decoration:line-through;':''}">${texte(t)}${retard(t)}</span></div>`).join('')
+      : mk ? '' : '<div style="color:var(--muted);font-size:13px;padding:2px 0 4px;">Rien de prévu.</div>') + impHTML(auj, 12);
+  }
   const onglet = (v, n) => `<button class="btn btn-sm ${vue===v?'btn-primary':'btn-secondary'}" onclick="agendaVue('${v}')">${n}</button>`;
   return `<div class="card" style="margin-bottom:14px;border:2px solid var(--accent);">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <div class="card-title" style="margin:0;">✅ À faire${aFaire?` <span style="color:var(--accent);">(${aFaire} aujourd'hui)</span>`:''}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">${onglet('jour', "Aujourd'hui")}${onglet('semaine', 'Semaine')}
         <button class="btn btn-secondary btn-sm" onclick="window._planningJourDate=todayISO();window._planningJourMode='jour';navigate('planningJour')">Planning →</button></div>
