@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.71 ✅ (PDF plus lisibles)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.72 ✅ (PDF livre de recettes 2025)</div>
     </div>
   </nav>
 
@@ -4348,9 +4348,8 @@ function doAddRecetteAnnee(annee) {
   navigate('recettes' + annee);
 }
 
-function exportRecettesAnneePDF(annee) {
-  showToast(`Export PDF ${annee} : à venir`, false);
-}
+// Livre de recettes d'une année d'archive : même PDF que 2026, limité à cette année (mêmes lignes que l'écran)
+function exportRecettesAnneePDF(annee) { exportRecettesPDF(String(annee)); }
 
 // ===== URSSAF par année =====
 function renderUrssafAnnee(el, actions, annee) {
@@ -16560,15 +16559,15 @@ function pdfRecettesParMois(liste, ligne, nbCol) {
     return `<tbody><tr class="pdf-mois"><td colspan="${nbCol}">${nom}</td></tr></tbody><tbody>${g.lignes.join('')}</tbody><tbody><tr class="pdf-sous"><td colspan="${nbCol - 1}" style="text-align:right;">Total ${nom.toLowerCase()}</td><td style="text-align:right;">${g.total.toFixed(2)} €</td></tr></tbody>`;
   }).join('');
 }
-function exportRecettesPDF() {
-  // Livre de Recettes : Ventes Boutiques + Ventes en Ligne + Recettes Manuelles
-  const allRecettes = [];
+function exportRecettesPDF(annee) {
+  // Livre de Recettes : Ventes Boutiques + Ventes en Ligne + Recettes Manuelles (annee : seulement cette année, pour les archives)
+  let allRecettes = [];
   const moisCourt = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
 
   db.sales.forEach(s => allRecettes.push({
     date: s.date, client: s.client||'—',
     designation: s.productName, payment: s.payment, total: s.total,
-    source: s.depot==='boutA'?'Btq de Véro':s.depot==='boutB'?'Arts Complices':(boutiqueExtraNom(s.depot)||'Boutique')
+    source: s.depot==='boutA'?'Btq de Véro':s.depot==='boutB'?'Arts Complices':s.depot==='boutC'?'La Créatique':(boutiqueExtraNom(s.depot)||'Boutique')
   }));
   (db.ventesLigne||[]).forEach(v => allRecettes.push({
     date: v.date, client: v.plateforme||'En ligne',
@@ -16581,15 +16580,17 @@ function exportRecettesPDF() {
     source: r.source||'Manuel'
   }));
 
+  if(annee) allRecettes = allRecettes.filter(r => String(r.date || '').startsWith(annee));
   allRecettes.sort((a,b)=>a.date.localeCompare(b.date));
+  const depensesPdf = (db.depenses||[]).filter(d => !annee || String(d.date || '').startsWith(annee)).reduce((s,d)=>s+(Number(d.amount)||0),0);
 
   const totalCA = allRecettes.reduce((s,r)=>s+r.total,0);
   const taux = 12.3;
   const cotis = Math.round(totalCA * taux / 100);
   const cfpTotal = Math.round(totalCA * 0.003);
-  const totalBtq = allRecettes.filter(r=>r.source==='Btq de Véro'||r.source==='Arts Complices'||boutiqueExtra_estSource(r.source)).reduce((s,r)=>s+r.total,0);
+  const totalBtq = allRecettes.filter(r=>r.source==='Btq de Véro'||r.source==='Arts Complices'||r.source==='La Créatique'||r.source==='Boutique'||boutiqueExtra_estSource(r.source)).reduce((s,r)=>s+r.total,0);
   const totalMarche = allRecettes.filter(r=>r.source==='Marché').reduce((s,r)=>s+r.total,0);
-  const totalLigne = allRecettes.filter(r=>r.source!=='Marché'&&r.source!=='Btq de Véro'&&r.source!=='Arts Complices'&&r.source!=='Autre'&&r.source!=='Manuel').reduce((s,r)=>s+r.total,0);
+  const totalLigne = allRecettes.filter(r=>r.source!=='Marché'&&r.source!=='Btq de Véro'&&r.source!=='Arts Complices'&&r.source!=='La Créatique'&&r.source!=='Boutique'&&r.source!=='Particulier'&&r.source!=='Autre'&&r.source!=='Manuel'&&!boutiqueExtra_estSource(r.source)).reduce((s,r)=>s+r.total,0);
 
   const sourceColor = s => s==='Btq de Véro'?'#ff6a00':s==='Arts Complices'?'#e63030':s==='Marché'?'#27ae60':s==='Autre'||s==='Manuel'?'#ffe500':'#9b59b6';
 
@@ -16637,12 +16638,12 @@ function exportRecettesPDF() {
 <div class="header-box">
   <div>
     <div class="logo">FATH <span>3D</span></div>
-    <div style="font-size:16px;font-weight:bold;margin-top:6px;">Livre des Recettes 2026</div>
-    <div style="font-size:11px;color:#666;margin-top:2px;">Registre chronologique — Auto-entrepreneur · Toutes sources</div>
+    <div style="font-size:16px;font-weight:bold;margin-top:6px;">Livre des Recettes ${annee || 2026}</div>
+    <div style="font-size:11px;color:#666;margin-top:2px;">Registre chronologique — Auto-entrepreneur · ${annee ? 'Archive ' + annee : 'Toutes sources'}</div>
   </div>
   <div class="meta">
     Généré le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}<br>
-    ${allRecettes.length} opérations · ${allRecettes.filter(r=>(r.date||'').startsWith('2026')).length} en 2026
+    ${allRecettes.length} opérations${annee ? '' : ` · ${allRecettes.filter(r=>(r.date||'').startsWith('2026')).length} en 2026`}
   </div>
 </div>
 
@@ -16657,11 +16658,11 @@ function exportRecettesPDF() {
   </div>
   <div class="summary-box">
     <div class="label">Bénéfice estimé</div>
-    <div class="value" style="color:#1a7;">${(totalCA - cotis - (db.depenses||[]).reduce((s,d)=>s+d.amount,0)).toFixed(2)} €</div>
+    <div class="value" style="color:#1a7;">${(totalCA - cotis - depensesPdf).toFixed(2)} €</div>
   </div>
   <div class="summary-box">
     <div class="label">Dépenses</div>
-    <div class="value" style="color:#e74c3c;">-${(db.depenses||[]).reduce((s,d)=>s+d.amount,0).toFixed(2)} €</div>
+    <div class="value" style="color:#e74c3c;">-${depensesPdf.toFixed(2)} €</div>
   </div>
 </div>
 
@@ -22879,6 +22880,7 @@ function renderMesStats(el,actions){ actions.innerHTML='';
 <script>
 /* ==== FATH 3D — Export PDF/impression des pages Archives (ajout Claude) ==== */
 function fathExportCurrent(){
+  if(typeof currentPage!=='undefined' && /^recettes(20\d\d)$/.test(currentPage)){ exportRecettesAnneePDF(currentPage.slice(8)); return; }
   var c=document.getElementById('content'); if(!c) return;
   var titleEl=document.getElementById('page-title');
   var title=(titleEl&&titleEl.textContent)?titleEl.textContent:'Export';
