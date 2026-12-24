@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.64 ✅ (semaine en cases, icônes)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.65 ✅ (Jarvis ouvre une commande par son nom)</div>
     </div>
   </nav>
 
@@ -28237,7 +28237,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
+const SANS_ECRAN = new Set(['ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28478,14 +28478,14 @@ function cmdResume(c) {
     plateaux: (c.plateaux || []).map((p, k) => ({numero: k + 1, nom: p.nom || '', couleur: p.couleur || '', duree: cmdDureeTexte(p.duree), imprimante: p.imprimante || '', etat: CMD_ETATS[p.etat || 0]})),
     temps_restant: cmdDureeTexte(cmdTempsRestant(c))};
 }
-const cmdCourtes = l => l.map(c => c.num + ' : ' + (c.produit || '?') + ' pour ' + (c.client || '?'));
+const cmdCourtes = l => l.map(c => (c.produit || '?') + ' pour ' + (c.client || '?') + (c.date ? ' (livraison ' + c.date + ')' : '') + ' [n° ' + c.num + ']');
 function commandeDe(txt) {
   const l = cmdListe(), t = norm(txt), ouvertes = l.filter(cmdOuverte);
   if (!t) return {erreur: 'dire de quelle commande il s\'agit', commandes: cmdCourtes(ouvertes)};
   const n = t.match(/^(?:(\d{4}) )?0*(\d{1,3})$/);
   let l2 = n ? l.filter(c => parseInt(String(c.num).slice(5)) === +n[2] && (!n[1] || String(c.num).startsWith(n[1]))) : [];
   if (!l2.length) {
-    const w = mots(txt).length ? mots(txt) : t.split(' ');
+    const w0 = mots(txt).filter(x => !['commande', 'bon', 'client', 'cliente'].includes(x)), w = w0.length ? w0 : t.split(' ');
     l2 = l.filter(c => { const m = mots([c.produit, c.client, c.categorie].join(' ')); return w.every(x => m.some(y => y === x || y.startsWith(x) || x.startsWith(y))); });
   }
   if (l2.length > 1 && l2.some(cmdOuverte)) l2 = l2.filter(cmdOuverte);
@@ -28640,6 +28640,11 @@ const CMD_ACTIONS = {
     suivre = true; navigate('marches');
     return {ok: true, cree: v, date: d, manque: [!horaires && 'horaires', !installation && 'heure d\'installation', !(+prix_place) && 'prix de la place'].filter(Boolean), a_savoir: "Les stories avant le marché et le remerciement après s'ajoutent seuls à l'agenda. Pour compléter le reste, la personne le fait au doigt sur la page Marchés."};
   },
+  ouvrir_commande({commande}) {
+    const f = commandeDe(commande); if (!f.c) return {ok: false, ...f, a_dire: f.commandes && f.commandes.length ? 'demander laquelle en citant le produit et le client, pas le numéro' : undefined};
+    montrerCommande(f.c);
+    return {ok: true, ouverte: (f.c.produit || 'commande') + ' pour ' + (f.c.client || '?'), etape: CMD_ETAPE_NOM(f.c.etape), a_dire: 'la commande est affichée ; ne lis pas le prix'};
+  },
   lire_commandes({etape, commande}) {
     if (commande) { const f = commandeDe(commande); return f.c ? {ok: true, commande: cmdResume(f.c)} : {ok: false, ...f}; }
     const l = cmdListe().filter(c => etape ? c.etape === etape : cmdOuverte(c)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.heure || '').localeCompare(b.heure || ''));
@@ -28774,6 +28779,7 @@ const OUTILS = [
   outil('cocher_tache', "Coche une tâche du jour comme faite (fait false pour la décocher).", {texte: TX, date: TX, fait: {type: 'BOOLEAN'}}, ['texte']),
   outil('retirer_tache', "Retire une tâche notée par erreur, ou arrête une tâche qui revient.", {texte: TX, date: TX}, ['texte']),
   outil('creer_marche', "Ajoute un marché au calendrier (« nouveau marché à Pont-d'Ain le 14 juin, 9h-17h, installation 7h30, place 15 euros »). Ne remplir que ce qui est dit.", {ville: TX, date: {type: 'STRING', description: 'AAAA-MM-JJ'}, date_fin: {type: 'STRING', description: 'AAAA-MM-JJ, si plusieurs jours'}, horaires: {type: 'STRING', description: 'ex. 9H00 - 17H00'}, installation: {type: 'STRING', description: 'ex. 7H30'}, prix_place: NB, type: {type: 'STRING', enum: ['exterieur', 'interieur']}, paiement: TX}, ['ville', 'date']),
+  outil('ouvrir_commande', "Ouvre et affiche à l'écran un bon de commande client, retrouvé par le nom du client ou du produit (« ouvre la commande Véro », « montre-moi la commande du Pikachu »). Ne change rien.", {commande: {type: 'STRING', description: 'nom du client ou du produit (ou numéro si Pat le donne)'}}, ['commande']),
   outil('lire_commandes', "Lit les commandes clients en cours : livraison, étape, plateaux restants. Avec commande : le détail d'une seule.", {etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}, commande: TX}),
 ];
 function consignes() {
@@ -28795,7 +28801,7 @@ Règles :
 - « Nouveau marché à … le … » : creer_marche, puis demande en une seule question ce qui manque (horaires, installation, prix de la place) et ne l'invente jamais. Les stories et le suivi du marché s'ajoutent seuls à l'agenda.
 - « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas. « Montre-moi l'écran des stocks des minimaux », « trie du plus bas » : afficher_stock (marche pour toutes les catégories). Pour le PDF, dis d'appuyer sur « Exporter en PDF » en haut de la page Stock : tu ne peux pas l'ouvrir toi-même.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
-- Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
+- Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Ouvre la commande Véro », « montre-moi la commande du Pikachu » : ouvrir_commande. Pat ne retient pas les numéros : désigne toujours une commande par son produit et son client, jamais par son numéro. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
 - Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
