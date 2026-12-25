@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.73 ✅ (un livre de recettes par année)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.74 ✅ (corbeille des commandes, « Jarvis, termine »)</div>
     </div>
   </nav>
 
@@ -4896,7 +4896,7 @@ function renderCommandes(el, actions){
     <div class="cmd-panel">
       <div class="cmd-chips">${CMD_FILTRES.map(([k,n]) => `<button class="cmd-chip ${_cmdFiltre===k?'on':''}" onclick="_cmdFiltre='${k}';_cmdSel=null;render('commandes')">${n} (${nb(k)})</button>`).join('')}</div>
       ${vis.length ? vis.map(c => `<div class="cmd-item ${c.id===_cmdSel?'on':''}" onclick="cmdChoisir(${c.id})"><b>${mqEsc(c.produit||'Sans produit')}</b><small>${mqEsc(c.client||'Client ?')}<span class="cmd-tag ${c.typeClient==='partenaire'?'':'g'}">${(CMD_TYPES.find(t => t[0]===c.typeClient)||CMD_TYPES[0])[1]}</span><br>Livraison ${mqEsc(cmdDateTexte(c))}${c.prix!=null&&c.prix!==''?' · '+cmdEuros(c.prix):''}${c.plateaux&&c.plateaux.length?' · '+c.plateaux.filter(p=>p.etat===2).length+'/'+c.plateaux.length+' plateaux':''}</small></div>`).join('') : `<div class="cmd-note">Aucune commande ici.</div>`}
-      <div class="cmd-note">Rien n'est supprimé : une commande annulée va dans « Annulées » et peut être rétablie. Le bon de commande n'encaisse rien : l'argent reste dans Acomptes et Caisse.</div>
+      <div class="cmd-note">Une commande annulée va dans « Annulées » et peut être rétablie ; 🗑️ Supprimer l'efface pour de bon. Le bon de commande n'encaisse rien : l'argent reste dans Acomptes et Caisse.</div>
     </div>
     <div class="cmd-panel" id="cmd-bon">${sel ? cmdBonHtml(sel) : `<div class="cmd-note">Choisis une commande ou crée-en une avec « + Nouvelle commande ». Tu peux aussi la dicter à Jarvis en direct.</div>`}</div>
   </div>`;
@@ -4940,7 +4940,7 @@ function cmdBonHtml(c){
     <div class="cmd-titre">Suivi</div>
     <div class="cmd-etapes">${CMD_ETAPES.map(([k,n],i) => `<button class="cmd-etape ${c.etape==='annulee'?'':i<kEtape?'fait':i===kEtape?'cours':''}" onclick="cmdEtape(${c.id},'${k}')">${n}</button>`).join('')}</div>
     <div class="cmd-note">La commande passe toute seule en Montage quand tous les plateaux sont OK. Touche une étape pour y mettre la commande.</div>
-    ${c.etape!=='annulee' ? `<div style="margin-top:14px;text-align:right"><button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" onclick="cmdAnnuler(${c.id})">Annuler la commande</button></div>` : ''}`;
+    <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">${c.etape!=='annulee' ? `<button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" onclick="cmdAnnuler(${c.id})">Annuler la commande</button>` : ''}<button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" title="Supprimer définitivement cette commande" onclick="cmdSupprimer(${c.id})">🗑️ Supprimer</button></div>`;
 }
 function cmdTrouverId(id){ return cmdListe().find(c => c.id === id); }
 function cmdPlateauEtat(id, k){
@@ -4957,6 +4957,13 @@ function cmdAnnuler(id){
   const c = cmdTrouverId(id); if(!c) return;
   if(!confirm('Annuler la commande « '+(c.produit||'')+' » de '+(c.client||'?')+' ? Elle restera dans « Annulées » et pourra être rétablie.')) return;
   c.etape = 'annulee'; _cmdFiltre = 'annulee'; _cmdSel = id; cmdSauver(c);
+}
+function cmdSupprimer(id){
+  const c = cmdTrouverId(id); if(!c) return;
+  if(!confirm('Supprimer définitivement la commande « '+(c.produit||'Sans produit')+' »'+(c.client?' de '+c.client:'')+' ?\n\nElle ne pourra pas être rétablie.')) return;
+  db.commandes = cmdListe().filter(x => x.id !== id); if(_cmdSel === id) _cmdSel = null;
+  saveData(); if(currentPage === 'commandes') render('commandes');
+  showToast('Commande supprimée');
 }
 function cmdPlateauRetirer(id, k){
   const c = cmdTrouverId(id); if(!c || !c.plateaux[k]) return;
@@ -28366,7 +28373,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes']);
+const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28398,6 +28405,7 @@ function planning(jour) {   // seulement les impressions : aucun montant
 
 /* ---------- Actions que Jarvis peut demander ---------- */
 const ACTIONS = {
+  terminer() { demanderFin(); return {ok: true, a_dire: 'dire seulement « à bientôt »'}; },
   changer_mode({mode}) {
     if (!NOMS[mode]) return {ok: false, erreur: 'mode inconnu'};
     S.mode = mode; return resume();
@@ -28930,6 +28938,7 @@ const OUTILS = [
   outil('cocher_tache', "Coche une tâche du jour comme faite (fait false pour la décocher).", {texte: TX, date: TX, fait: {type: 'BOOLEAN'}}, ['texte']),
   outil('retirer_tache', "Retire une tâche notée par erreur, ou arrête une tâche qui revient.", {texte: TX, date: TX}, ['texte']),
   outil('creer_marche', "Ajoute un marché au calendrier (« nouveau marché à Pont-d'Ain le 14 juin, 9h-17h, installation 7h30, place 15 euros »). Ne remplir que ce qui est dit.", {ville: TX, date: {type: 'STRING', description: 'AAAA-MM-JJ'}, date_fin: {type: 'STRING', description: 'AAAA-MM-JJ, si plusieurs jours'}, horaires: {type: 'STRING', description: 'ex. 9H00 - 17H00'}, installation: {type: 'STRING', description: 'ex. 7H30'}, prix_place: NB, type: {type: 'STRING', enum: ['exterieur', 'interieur']}, paiement: TX}, ['ville', 'date']),
+  outil('terminer', "Coupe la conversation et le micro. Quand la personne dit « Jarvis, termine », « terminer », « Jarvis stop » ou « c'est fini Jarvis »."),
   outil('ouvrir_commande', "Ouvre et affiche à l'écran un bon de commande client, retrouvé par le nom du client ou du produit (« ouvre la commande Véro », « montre-moi la commande du Pikachu »). Ne change rien.", {commande: {type: 'STRING', description: 'nom du client ou du produit (ou numéro si Pat le donne)'}}, ['commande']),
   outil('lire_commandes', "Lit les commandes clients en cours : livraison, étape, plateaux restants. Avec commande : le détail d'une seule.", {etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}, commande: TX}),
 ];
@@ -28955,6 +28964,7 @@ Règles :
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Ouvre la commande Véro », « montre-moi la commande du Pikachu » : ouvrir_commande. Pat ne retient pas les numéros : désigne toujours une commande par son produit et son client, jamais par son numéro. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
 - Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
+- « Jarvis, termine », « terminer », « Jarvis stop » : appelle terminer, puis dis seulement « à bientôt ».
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
 Pages (clé : nom) : ${PAGES().map(([k, n]) => k + ' : ' + n).join(' ; ')}
@@ -28977,7 +28987,7 @@ function configuration() {
 }
 
 /* ---------- Liaison directe ---------- */
-let ws = null, pret = false, libre = lireLocal('fath3d_jarvis_libre') === '1', contexte = null, appui = false, micCtx = null, flux = null, sonCtx = null, suite = 0, sources = new Set(), dernier = 0, minuteur = null, ditP = {}, ecranChange = false, session = 0;
+let ws = null, pret = false, libre = lireLocal('fath3d_jarvis_libre') === '1', contexte = null, appui = false, micCtx = null, flux = null, sonCtx = null, suite = 0, sources = new Set(), dernier = 0, minuteur = null, ditP = {}, ecranChange = false, session = 0, fin = false, finMax = null, entendu = '';
 const envoyer = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 function etat(t, err) { const e = $('etat'); if (e) { e.textContent = t; e.className = err ? 'ko' : ''; } else if (err || /^Arrêté|coupée/.test(t)) showToast('Jarvis : ' + t, !err); barre(); }
 // Petite barre toujours visible quand le micro reste ouvert sur une autre page.
@@ -29037,10 +29047,11 @@ function recevoir(m) {
   const c = m.serverContent;
   if (c) {
     if (c.interrupted) { silence(); ditP.jarvis = null; }
-    if (c.inputTranscription?.text) { dernier = Date.now(); if (ditP.jarvis) ditP = {}; transcrire('moi', c.inputTranscription.text); }
+    if (c.inputTranscription?.text) { dernier = Date.now(); if (ditP.jarvis) ditP = {}; transcrire('moi', c.inputTranscription.text);
+      entendu = (entendu + c.inputTranscription.text).slice(-200); if (/jarvis\W{0,3}(termine|terminer|termin[ée]|stop)\b/i.test(entendu.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) demanderFin(); }
     if (c.outputTranscription?.text) transcrire('jarvis', c.outputTranscription.text);
     for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data) jouer(p.inlineData.data);
-    if (c.turnComplete) ditP = {};
+    if (c.turnComplete) { ditP = {}; entendu = ''; if (fin) finir(); }
   }
   if (m.goAway) etat('Google va couper la conversation : redémarre Jarvis', true);
 }
@@ -29067,7 +29078,15 @@ async function demarrer(ctx) {
     if (!libre && !appui) audio(new Float32Array(640));     // évite la coupure de Google après 120 s
   }, 30000);
 }
+// « Jarvis, termine » : on laisse Jarvis dire au revoir, puis on coupe (au plus tard 8 s après).
+function demanderFin() { if (fin) return; fin = true; const moi = session; clearTimeout(finMax); finMax = setTimeout(() => { if (fin && session === moi) finir(); }, 8000); }
+function finir() {
+  fin = false; clearTimeout(finMax); const moi = session;
+  const reste = sonCtx ? Math.max(0, suite - sonCtx.currentTime) : 0;
+  setTimeout(() => { if (session !== moi) return; arreter(); etat('Arrêté : tu as dit « Jarvis, termine »'); }, reste * 1000 + 300);
+}
 function arreter() {
+  fin = false; clearTimeout(finMax); entendu = '';
   session++; const s = ws; ws = null; pret = false; appui = false; clearInterval(minuteur); silence();
   if (s) s.close(1000); flux?.getTracks().forEach(t => t.stop()); flux = null;
   if (micCtx) micCtx.close(); if (sonCtx) sonCtx.close(); micCtx = sonCtx = null;
