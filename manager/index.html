@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.76 ✅ (Jarvis crée un produit au catalogue)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.77 ✅ (rubrique Devis)</div>
     </div>
   </nav>
 
@@ -1649,6 +1649,7 @@ const pageTitles = {
   planningImpression: 'Planning Impression',
   planningJour: 'Planning Jour',
   commandes: 'Commandes clients',
+  devis: 'Devis',
   inventaire: 'Inventaire',
   inventaireVocal: 'Inventaire Vocal',
   ventes2026: 'Ventes 2026', recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
@@ -1680,6 +1681,7 @@ const DEFAULT_NAV = [
   {page:'marches',      icon:'🏪', label:'Marchés',             section:'Planning'},
   {page:'planningJour', icon:'📅', label:'Planning Jour',       section:'Planning'},
   {page:'commandes',    icon:'📦', label:'Commandes clients',   section:'Planning'},
+  {page:'devis',        icon:'📝', label:'Devis',               section:'Planning'},
   {page:'checklistMarche', icon:'✅', label:'Check-list Marché',    section:'Planning'},
   {page:'comm',         icon:'📣', label:'Comm & Réseaux',      section:'Réseaux'},
   {page:'stats',        icon:'📈', label:'Statistiques',        section:'Stats'},
@@ -1756,12 +1758,13 @@ function toggleNavFavorite(page, event) {
 // ===================== MENU EN TUILES =====================
 // Chaque titre du menu est une tuile ; toucher une tuile montre ses pages en dessous.
 // Caisse et Jarvis ouvrent leur page directement. L'ordre des tuiles est gardé par type d'appareil (comme les favoris).
-const NAV_ICONES = {"clipboard-list": "<path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\" /><path d=\"M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z\" /><path d=\"M9 12l.01 0\" /><path d=\"M13 12l2 0\" /><path d=\"M9 16l.01 0\" /><path d=\"M13 16l2 0\" />", "archive": "<path d=\"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2\" /><path d=\"M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10\" /><path d=\"M10 12l4 0\" />", "calendar": "<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />", "chart-bar": "<path d=\"M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6\" /><path d=\"M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10\" /><path d=\"M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14\" /><path d=\"M4 20h14\" />", "coin-euro": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /><path d=\"M14.401 8c-.669 -.628 -1.5 -1 -2.401 -1c-2.21 0 -4 2.239 -4 5s1.79 5 4 5c.9 0 1.731 -.372 2.4 -1\" /><path d=\"M7 10.5h4\" /><path d=\"M7 13.5h4\" />", "home": "<path d=\"M5 12l-2 0l9 -9l9 9l-2 0\" /><path d=\"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7\" /><path d=\"M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6\" />", "microphone": "<path d=\"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5\" /><path d=\"M5 10a7 7 0 0 0 14 0\" /><path d=\"M8 21l8 0\" /><path d=\"M12 17l0 4\" />", "package": "<path d=\"M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5\" /><path d=\"M12 12l8 -4.5\" /><path d=\"M12 12l0 9\" /><path d=\"M12 12l-8 -4.5\" /><path d=\"M16 5.25l-8 4.5\" />", "shopping-cart": "<path d=\"M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /><path d=\"M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /><path d=\"M17 17h-11v-14h-2\" /><path d=\"M6 5l14 1l-1 7h-13\" />", "speakerphone": "<path d=\"M18 8a3 3 0 0 1 0 6\" /><path d=\"M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5\" /><path d=\"M12 8l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8\" />", "star": "<path d=\"M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245\" />", "tool": "<path d=\"M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5\" />"};
+const NAV_ICONES = {"file-text": "<path d=\"M14 3v4a1 1 0 0 0 1 1h4\" /><path d=\"M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z\" /><path d=\"M9 9h1\" /><path d=\"M9 13h6\" /><path d=\"M9 17h6\" />", "clipboard-list": "<path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\" /><path d=\"M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z\" /><path d=\"M9 12l.01 0\" /><path d=\"M13 12l2 0\" /><path d=\"M9 16l.01 0\" /><path d=\"M13 16l2 0\" />", "archive": "<path d=\"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2\" /><path d=\"M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10\" /><path d=\"M10 12l4 0\" />", "calendar": "<path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /><path d=\"M16 3v4\" /><path d=\"M8 3v4\" /><path d=\"M4 11h16\" />", "chart-bar": "<path d=\"M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6\" /><path d=\"M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10\" /><path d=\"M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14\" /><path d=\"M4 20h14\" />", "coin-euro": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /><path d=\"M14.401 8c-.669 -.628 -1.5 -1 -2.401 -1c-2.21 0 -4 2.239 -4 5s1.79 5 4 5c.9 0 1.731 -.372 2.4 -1\" /><path d=\"M7 10.5h4\" /><path d=\"M7 13.5h4\" />", "home": "<path d=\"M5 12l-2 0l9 -9l9 9l-2 0\" /><path d=\"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7\" /><path d=\"M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6\" />", "microphone": "<path d=\"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5\" /><path d=\"M5 10a7 7 0 0 0 14 0\" /><path d=\"M8 21l8 0\" /><path d=\"M12 17l0 4\" />", "package": "<path d=\"M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5\" /><path d=\"M12 12l8 -4.5\" /><path d=\"M12 12l0 9\" /><path d=\"M12 12l-8 -4.5\" /><path d=\"M16 5.25l-8 4.5\" />", "shopping-cart": "<path d=\"M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /><path d=\"M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" /><path d=\"M17 17h-11v-14h-2\" /><path d=\"M6 5l14 1l-1 7h-13\" />", "speakerphone": "<path d=\"M18 8a3 3 0 0 1 0 6\" /><path d=\"M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5\" /><path d=\"M12 8l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8\" />", "star": "<path d=\"M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245\" />", "tool": "<path d=\"M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5\" />"};
 const NAV_TUILES = [
   {id:'favoris', nom:'Favoris', ic:'star'},
   {id:'pos', nom:'Caisse', ic:'shopping-cart', page:'pos'},
   {id:'jarvis', nom:'Jarvis', ic:'microphone', page:'jarvisDirect'},
   {id:'commandes', nom:'Commandes', ic:'clipboard-list', page:'commandes'},
+  {id:'devis', nom:'Devis', ic:'file-text', page:'devis'},
   {id:'Principal', nom:'Principal', ic:'home'},
   {id:'Stocks', nom:'Stock', ic:'package'},
   {id:'Finances', nom:'Finances', ic:'coin-euro'},
@@ -2029,6 +2032,7 @@ function renderBase(page) {
     case 'marches': renderMarches(content, actions); break;
     case 'planningJour': renderPlanningJour(content, actions); break;
     case 'commandes': renderCommandes(content, actions); break;
+    case 'devis': renderDevis(content, actions); break;
     case 'checklistMarche': renderChecklistMarche(content, actions); break;
     case 'boutiques': renderBoutiques(content, actions); break;
     case 'trophees': renderTrophees(content, actions); break;
@@ -5033,6 +5037,273 @@ function cmdPlateauEnregistrer(id, k){
   const champs = {nom: g('nom'), couleur: g('couleur'), duree, imprimante: g('imp')};
   if(k >= 0 && c.plateaux[k]) Object.assign(c.plateaux[k], champs); else c.plateaux.push(Object.assign({id: Date.now(), etat: 0}, champs));
   cmdSuivreEtape(c); _cmdFiltre = c.etape; _cmdSel = c.id; closeModal(); cmdSauver(c);
+}
+
+// ===================== DEVIS =====================
+// Récapitulatif simple pour un client (pas un document officiel). Lignes libres hors catalogue.
+// Prix brut, temps et note interne : visibles par Pat seulement, jamais dans la vue client ni le PDF.
+const DV_ETAPES = [['brouillon','Brouillons'],['envoye','Envoyés'],['accepte','Acceptés'],['refuse','Refusés']];
+let _dvFiltre = 'brouillon', _dvSel = null;
+function dvListe(){ if(!Array.isArray(db.devis)) db.devis = []; return db.devis; }
+function dvTrouver(id){ return dvListe().find(d => d.id === id); }
+function dvNumero(){
+  const an = todayISO().slice(0,4), max = dvListe().filter(d => String(d.num||'').startsWith('D'+an+'-')).reduce((a,d) => Math.max(a, parseInt(String(d.num).slice(6))||0), 0);
+  return 'D' + an + '-' + String(max+1).padStart(3,'0');
+}
+function dvPlusJours(iso, n){ const d = new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return dISO(d); }
+function dvDateFr(iso){ return iso ? String(iso).split('-').reverse().join('/') : '—'; }
+function dvModifiable(d){ return d.etape === 'brouillon' || d.etape === 'envoye'; }
+function dvCreer(champs){
+  let id = Date.now(); while(dvListe().some(d => d.id === id)) id++;
+  const cree = todayISO();
+  const d = Object.assign({id, num: dvNumero(), cree, client:'', typeClient:'particulier', contact:'', titre:'', delai:'', validite: dvPlusJours(cree, 30), lignes:[], note:'', etape:'brouillon', commandeId:null}, champs);
+  if(cmdEstPartenaire(d.client)){ d.client = cmdNomPartenaire(d.client); d.typeClient = 'partenaire'; }
+  d.majLe = Date.now(); dvListe().push(d); return d;
+}
+function dvTotaux(d){
+  const l = d.lignes || [];
+  const q = x => Math.max(1, Number(x.qte)||1);
+  return {
+    total: Math.round(l.reduce((a,x) => a + q(x)*(Number(x.prix)||0), 0)*100)/100,
+    brut: Math.round(l.reduce((a,x) => a + q(x)*(Number(x.brut)||0), 0)*100)/100,
+    temps: l.reduce((a,x) => a + q(x)*(Number(x.temps)||0), 0),
+    sansTemps: l.filter(x => !(Number(x.temps) > 0)).length
+  };
+}
+function dvSauver(d){ if(d) d.majLe = Date.now(); saveData(); if(currentPage === 'devis') render('devis'); }
+function renderDevis(el, actions){
+  actions.innerHTML = `<button class="btn btn-primary btn-sm" onclick="dvFormulaire()">+ Nouveau devis</button>`;
+  const l = dvListe();
+  const vis = l.filter(d => d.etape === _dvFiltre).sort((a,b) => (b.majLe||0) - (a.majLe||0));
+  if(!_dvSel || !vis.some(d => d.id === _dvSel)) _dvSel = vis[0] ? vis[0].id : null;
+  const sel = l.find(d => d.id === _dvSel);
+  const nb = k => l.filter(d => d.etape === k).length;
+  el.innerHTML = `
+  <style>
+    .dv-wrap{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start;padding-bottom:70px}
+    @media(max-width:860px){.dv-wrap{grid-template-columns:minmax(0,1fr)}}
+    .dv-panel{border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+    .dv-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+    .dv-chip{border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:12px;color:var(--text);cursor:pointer;background:none;font-family:inherit}
+    .dv-chip.on{border-color:var(--accent);background:var(--accent);color:#000;font-weight:700}
+    .dv-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer}
+    .dv-item.on{border-color:var(--accent)}
+    .dv-item b{display:block}.dv-item small{color:var(--muted)}
+    .dv-tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 7px;margin-left:4px;border:1px solid var(--border);color:var(--muted)}
+    .dv-entete{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}
+    .dv-num{color:var(--muted);font-size:12px}
+    .dv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    .dv-champ{border:1px solid var(--border);border-radius:8px;padding:8px}
+    .dv-champ label{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+    .dv-champ div{font-weight:600;word-break:break-word}
+    .dv-titre{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin:18px 0 8px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .dv-scroll{overflow-x:auto}
+    .dv-table{width:100%;border-collapse:collapse;min-width:620px}
+    .dv-table th{color:var(--muted);font-size:11px;text-transform:uppercase;text-align:left;font-weight:600;padding:6px;border-bottom:1px solid var(--border)}
+    .dv-table td{padding:7px 6px;border-bottom:1px solid var(--border)}
+    .dv-table .n{text-align:right;white-space:nowrap}
+    .dv-prive{background:rgba(230,210,122,.08);color:#e6d27a}
+    .dv-table th.dv-prive{color:#e6d27a}
+    .dv-table .dv-p1{border-left:1px dashed #6b5d1a}
+    .dv-mini{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 5px}
+    .dv-totaux{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .dv-tot{border:1px solid var(--border);border-radius:10px;padding:8px 14px;text-align:right}
+    .dv-tot label{display:block;color:var(--muted);font-size:11px;text-transform:uppercase}
+    .dv-tot b{font-size:19px;color:var(--accent)}
+    .dv-tot.dv-pr{border:1px dashed #6b5d1a}.dv-tot.dv-pr b,.dv-tot.dv-pr label{color:#e6d27a}
+    .dv-noteint{border:1px dashed #6b5d1a;background:rgba(230,210,122,.08);border-radius:10px;padding:10px;color:#e6d27a;margin-top:14px;white-space:pre-wrap}
+    .dv-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+    .dv-note{color:var(--muted);font-size:12px;margin-top:6px}
+  </style>
+  <div class="dv-wrap">
+    <div class="dv-panel">
+      <div class="dv-chips">${DV_ETAPES.map(([k,n]) => `<button class="dv-chip ${_dvFiltre===k?'on':''}" onclick="_dvFiltre='${k}';_dvSel=null;render('devis')">${n} (${nb(k)})</button>`).join('')}</div>
+      ${vis.length ? vis.map(d => `<div class="dv-item ${d.id===_dvSel?'on':''}" onclick="dvChoisir(${d.id})"><b>${mqEsc(d.titre||'Devis sans titre')}</b><small>${mqEsc(d.client||'Client ?')}<span class="dv-tag">${(CMD_TYPES.find(t => t[0]===d.typeClient)||CMD_TYPES[0])[1]}</span><br>${mqEsc(d.num)} · ${(d.lignes||[]).length} ligne(s) · modifié le ${dvDateFr(dISO(new Date(d.majLe||Date.now())))}</small></div>`).join('') : `<div class="dv-note">Aucun devis ici.</div>`}
+      <div class="dv-note">Un devis est un récapitulatif simple pour le client. Le prix brut, le temps et la note interne 🔒 ne sont jamais montrés au client.</div>
+    </div>
+    <div class="dv-panel" id="dv-fiche">${sel ? dvFicheHtml(sel) : `<div class="dv-note">Choisis un devis ou crée-en un avec « + Nouveau devis ». Tu peux aussi le dicter à Jarvis en direct : « nouveau devis pour … ».</div>`}</div>
+  </div>`;
+}
+function dvChoisir(id){
+  _dvSel = id; render('devis');
+  if(window.innerWidth <= 860){ const b = document.getElementById('dv-fiche'); if(b) b.scrollIntoView({block:'start'}); }
+}
+function dvFicheHtml(d){
+  const t = dvTotaux(d), mod = dvModifiable(d), ls = d.lignes || [];
+  const champ = (lab, val) => `<div class="dv-champ"><label>${lab}</label><div>${val}</div></div>`;
+  const modifie = d.majLe && dISO(new Date(d.majLe)) !== d.cree ? ' · modifié le '+dvDateFr(dISO(new Date(d.majLe))) : '';
+  const etat = {brouillon:'Brouillon', envoye:'Envoyé au client', accepte:'Accepté', refuse:'Refusé'}[d.etape] || d.etape;
+  return `
+    <div class="dv-entete">
+      <div><div class="dv-num">Devis n° ${mqEsc(d.num)} · créé le ${dvDateFr(d.cree)}${modifie} · valable jusqu'au ${dvDateFr(d.validite)}</div><h2 style="font-size:18px;margin-top:2px">${mqEsc(d.titre||'Devis sans titre')}</h2><div class="dv-num">${etat}</div></div>
+      <div style="text-align:right"><div class="dv-num">Total client</div><div style="font-size:22px;font-weight:800;color:var(--accent)">${cmdEuros(t.total)}</div>
+        ${mod ? `<button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="dvFormulaire(${d.id})">✏️ Modifier</button>` : ''}</div>
+    </div>
+    <div class="dv-grid">
+      ${champ('Client', mqEsc(d.client||'—'))}
+      ${champ('Type', (CMD_TYPES.find(x => x[0]===d.typeClient)||CMD_TYPES[0])[1])}
+      ${champ('Contact', mqEsc(d.contact||'—'))}
+      ${champ('Délai prévu', mqEsc(d.delai||'—'))}
+    </div>
+    <div class="dv-titre">Lignes du devis ${mod ? `<button class="btn btn-secondary btn-sm" onclick="dvLigneForm(${d.id})">+ Ligne</button>` : ''}</div>
+    ${ls.length ? `<div class="dv-scroll"><table class="dv-table"><thead><tr><th>#</th><th>Désignation</th><th>Taille</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Total</th><th class="n dv-prive dv-p1">🔒 Prix brut</th><th class="n dv-prive">🔒 Temps</th><th></th></tr></thead><tbody>
+      ${ls.map((x,k) => `<tr><td class="dv-num">${k+1}</td><td><b>${mqEsc(x.nom||'—')}</b></td><td>${mqEsc(x.taille||'—')}</td><td class="n">${Math.max(1, Number(x.qte)||1)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(Math.max(1, Number(x.qte)||1)*(Number(x.prix)||0))}</td><td class="n dv-prive dv-p1">${x.brut===null||x.brut===undefined||x.brut==='' ? '?' : cmdEuros(x.brut)}</td><td class="n dv-prive">${Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : '?'}</td><td style="white-space:nowrap">${mod ? `<button class="dv-mini" title="Modifier cette ligne" onclick="dvLigneForm(${d.id},${k})">✏️</button><button class="dv-mini" title="Retirer cette ligne" onclick="dvLigneRetirer(${d.id},${k})">✕</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="dv-totaux">
+      <div class="dv-tot dv-pr"><label>🔒 Prix brut total</label><b>${cmdEuros(t.brut)}</b></div>
+      <div class="dv-tot dv-pr"><label>🔒 Temps connu</label><b>${t.temps ? cmdDureeTexte(t.temps) : '—'}</b>${t.sansTemps ? `<div style="font-size:11px;color:#e6d27a">+ ${t.sansTemps} ligne(s) sans temps</div>` : ''}</div>
+      <div class="dv-tot dv-pr"><label>🔒 Ce qu'il te reste</label><b>${cmdEuros(Math.round((t.total - t.brut)*100)/100)}</b></div>
+      <div class="dv-tot"><label>Total client</label><b>${cmdEuros(t.total)}</b></div>
+    </div>`
+    : `<div class="dv-note">Aucune ligne. Ajoute-les avec « + Ligne » ou dicte-les à Jarvis : « Louve, 15 centimètres, 25 euros, prix brut 8, 4 heures ».</div>`}
+    <div class="dv-noteint"><b>🔒 Note interne — jamais montrée au client</b><br>${d.note ? mqEsc(d.note) : '<span style="opacity:.7">Aucune note. Ajoute-la avec ✏️ Modifier.</span>'}</div>
+    <div class="dv-actions">
+      ${d.etape === 'brouillon' ? `<button class="btn btn-secondary btn-sm" onclick="dvEtape(${d.id},'envoye')">📤 Marquer envoyé</button>` : ''}
+      <button class="btn btn-secondary btn-sm" onclick="dvVueClient(${d.id})">👁️ Vue client</button>
+      <button class="btn btn-secondary btn-sm" onclick="dvPDF(${d.id})">📄 Exporter en PDF</button>
+      ${mod ? `<button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" onclick="dvEtape(${d.id},'refuse')">Refusé</button><button class="btn btn-primary btn-sm" onclick="dvAccepter(${d.id})">✅ Accepté → créer la commande</button>` : ''}
+      ${d.etape === 'refuse' ? `<button class="btn btn-secondary btn-sm" onclick="dvEtape(${d.id},'brouillon')">Remettre en brouillon</button>` : ''}
+      ${d.etape === 'accepte' && d.commandeId && cmdTrouverId(d.commandeId) ? `<button class="btn btn-secondary btn-sm" onclick="dvVoirCommande(${d.id})">📦 Voir la commande</button>` : ''}
+      <button class="btn btn-secondary btn-sm" style="border-color:var(--danger);color:var(--danger)" title="Supprimer définitivement ce devis" onclick="dvSupprimer(${d.id})">🗑️</button>
+    </div>
+    <div class="dv-note" style="text-align:right">${mod ? "Tant qu'il n'est pas accepté, tu peux revenir dessus autant de fois que tu veux, même déjà envoyé." : d.etape === 'accepte' ? 'Devis accepté : il est figé. Les changements se font sur la commande.' : ''}</div>`;
+}
+function dvFormulaire(id){
+  const d = id ? dvTrouver(id) : null, v = k => mqEsc(d ? (d[k] ?? '') : '');
+  const clients = [...new Set([...cmdPartenaires(), ...cmdListe().map(x => x.client), ...dvListe().map(x => x.client)].filter(Boolean))];
+  const valid = d ? d.validite : dvPlusJours(todayISO(), 30);
+  openModal(`
+    <div class="modal-title">${d ? '✏️ Devis n° '+mqEsc(d.num) : '📝 Nouveau devis'}</div>
+    <datalist id="dv-dl-clients">${clients.map(n => `<option value="${mqEsc(n)}">`).join('')}</datalist>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Client</label><input class="form-input" id="df-client" list="dv-dl-clients" value="${v('client')}" oninput="if(cmdEstPartenaire(this.value))document.getElementById('df-type').value='partenaire'"></div>
+      <div class="form-group"><label class="form-label">Type de client</label><select class="form-input" id="df-type">${CMD_TYPES.map(([k,n]) => `<option value="${k}" ${(d?d.typeClient:'particulier')===k?'selected':''}>${n}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-group"><label class="form-label">Contact (téléphone, mail…)</label><input class="form-input" id="df-contact" value="${v('contact')}"></div>
+    <div class="form-group"><label class="form-label">Titre du devis</label><input class="form-input" id="df-titre" value="${v('titre')}" placeholder="Ex : 11 figurines sur mesure"></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Délai prévu</label><input class="form-input" id="df-delai" value="${v('delai')}" placeholder="Ex : 3 semaines après accord"></div>
+      <div class="form-group"><label class="form-label">Valable jusqu'au</label><input type="date" class="form-input" id="df-validite" value="${mqEsc(valid)}"></div>
+    </div>
+    <div class="form-group"><label class="form-label">🔒 Note interne (jamais montrée au client)</label><textarea class="form-input" id="df-note" rows="3">${v('note')}</textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="dvEnregistrer(${d ? d.id : 0})">Enregistrer</button></div>`);
+}
+function dvEnregistrer(id){
+  const g = k => document.getElementById('df-'+k).value.trim();
+  const champs = {client: g('client'), typeClient: g('type'), contact: g('contact'), titre: g('titre'), delai: g('delai'), validite: g('validite') || dvPlusJours(todayISO(), 30), note: document.getElementById('df-note').value.trim()};
+  if(!champs.client && !champs.titre){ showToast('Indique au moins le client ou le titre', false); return; }
+  let d = id ? dvTrouver(id) : null;
+  if(d && !dvModifiable(d)){ showToast('Ce devis ne se modifie plus', false); return; }
+  if(d) Object.assign(d, champs); else d = dvCreer(champs);
+  if(cmdEstPartenaire(d.client)) d.client = cmdNomPartenaire(d.client);
+  _dvFiltre = d.etape; _dvSel = d.id; closeModal(); dvSauver(d); showToast('Devis n° '+d.num+' enregistré ✅', true);
+}
+function dvLigneForm(id, k){
+  const d = dvTrouver(id); if(!d || !dvModifiable(d)) return; const x = k !== undefined ? d.lignes[k] : null;
+  const v = c => mqEsc(x ? (x[c] ?? '') : '');
+  openModal(`
+    <div class="modal-title">${x ? '✏️ Ligne '+(k+1) : '+ Nouvelle ligne'} · devis ${mqEsc(d.num)}</div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Désignation</label><input class="form-input" id="dl-nom" value="${v('nom')}" placeholder="Ex : Louve"></div>
+      <div class="form-group"><label class="form-label">Taille</label><input class="form-input" id="dl-taille" value="${v('taille')}" placeholder="Ex : 15 cm"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Quantité</label><input type="number" min="1" step="1" class="form-input" id="dl-qte" value="${x ? Math.max(1, Number(x.qte)||1) : 1}"></div>
+      <div class="form-group"><label class="form-label">Prix unitaire (€)</label><input type="number" min="0" step="0.5" class="form-input" id="dl-prix" value="${v('prix')}"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">🔒 Prix brut pour 1 (€)</label><input type="number" min="0" step="0.1" class="form-input" id="dl-brut" value="${v('brut')}"></div>
+      <div class="form-group"><label class="form-label">🔒 Temps pour 1 (ex : 4h, 1h30)</label><input class="form-input" id="dl-temps" value="${x && Number(x.temps) > 0 ? mqEsc(cmdDureeTexte(x.temps)) : ''}" placeholder="vide si pas encore connu"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="dvLigneEnregistrer(${d.id},${x ? k : -1})">Enregistrer</button></div>`);
+}
+function dvLigneChamps(nom, taille, qte, prix, brut, temps){
+  const num = v => { if(v === undefined || v === null || String(v).trim() === '') return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n*100)/100 : NaN; };
+  const t = String(temps ?? '').trim(), tm = t ? cmdDureeMinutes(t.replace(/\s*heures?\b/i, 'h').replace(/\s*minutes?\b/i, ' min')) : 0;
+  const r = {nom: String(nom||'').trim(), taille: String(taille||'').trim(), qte: Math.max(1, parseInt(qte)||1), prix: num(prix), brut: num(brut), temps: tm || null};
+  if(Number.isNaN(r.prix) || Number.isNaN(r.brut)) return {erreur: 'prix non compris'};
+  if(t && !tm) return {erreur: 'temps non compris : écris par exemple 4h, 1h30 ou 45 min'};
+  if(!r.nom) return {erreur: 'il manque la désignation'};
+  return {ligne: r};
+}
+function dvLigneEnregistrer(id, k){
+  const d = dvTrouver(id); if(!d || !dvModifiable(d)) return;
+  const g = c => document.getElementById('dl-'+c).value;
+  const r = dvLigneChamps(g('nom'), g('taille'), g('qte'), g('prix'), g('brut'), g('temps'));
+  if(r.erreur){ showToast(r.erreur.charAt(0).toUpperCase()+r.erreur.slice(1), false); return; }
+  if(k >= 0 && d.lignes[k]) Object.assign(d.lignes[k], r.ligne); else d.lignes.push(r.ligne);
+  _dvSel = d.id; closeModal(); dvSauver(d);
+}
+function dvLigneRetirer(id, k){
+  const d = dvTrouver(id); if(!d || !dvModifiable(d) || !d.lignes[k]) return;
+  if(!confirm('Retirer la ligne '+(k+1)+' ('+(d.lignes[k].nom||'')+') de ce devis ?')) return;
+  d.lignes.splice(k, 1); dvSauver(d);
+}
+function dvEtape(id, etape){
+  const d = dvTrouver(id); if(!d) return;
+  if(etape === 'refuse' && !confirm('Marquer le devis « '+(d.titre||d.num)+' » comme refusé ?')) return;
+  d.etape = etape; _dvFiltre = etape; _dvSel = d.id; dvSauver(d);
+}
+function dvAccepter(id){
+  const d = dvTrouver(id); if(!d || !dvModifiable(d)) return;
+  if(!(d.lignes||[]).length){ showToast('Ajoute au moins une ligne avant', false); return; }
+  if(!confirm('Le client accepte le devis « '+(d.titre||d.num)+' » ?\n\nUn bon de commande va être créé avec les mêmes lignes et le même prix. Le devis ne sera plus modifiable.')) return;
+  const t = dvTotaux(d), q = x => Math.max(1, Number(x.qte)||1);
+  const detail = d.lignes.map((x,k) => (k+1)+'. '+x.nom+(x.taille?' ('+x.taille+')':'')+(q(x)>1?' ×'+q(x):'')+' — '+cmdEuros(q(x)*(Number(x.prix)||0))).join('\n');
+  const c = cmdCreer({client: d.client, typeClient: d.typeClient, contact: d.contact, produit: d.titre || d.lignes.map(x => x.nom).join(', '), prix: t.total,
+    notes: 'Devis n° '+d.num+' accepté le '+dvDateFr(todayISO())+(d.delai?' · délai : '+d.delai:'')+'\n'+detail+(d.note ? '\n\nNote interne : '+d.note : ''),
+    plateaux: d.lignes.map((x,k) => ({id: Date.now()+k, etat: 0, nom: x.nom+(x.taille?' '+x.taille:'')+(q(x)>1?' ×'+q(x):''), couleur: '', duree: (Number(x.temps)||0)*q(x), imprimante: ''})),
+    devisId: d.id});
+  d.etape = 'accepte'; d.commandeId = c.id; d.accepteLe = todayISO(); _dvFiltre = 'accepte'; _dvSel = d.id;
+  cmdSauver(c); dvSauver(d); showToast('Devis accepté ✅ Bon de commande n° '+c.num+' créé', true);
+}
+function dvVoirCommande(id){
+  const d = dvTrouver(id), c = d && cmdTrouverId(d.commandeId); if(!c) return;
+  _cmdFiltre = c.etape; _cmdSel = c.id; navigate('commandes');
+}
+function dvSupprimer(id){
+  const d = dvTrouver(id); if(!d) return;
+  if(!confirm('Supprimer définitivement le devis « '+(d.titre||d.num)+' »'+(d.client?' de '+d.client:'')+' ?\n\nIl ne pourra pas être rétabli.'+(d.commandeId?' La commande déjà créée ne bouge pas.':''))) return;
+  db.devis = dvListe().filter(x => x.id !== id); if(_dvSel === id) _dvSel = null;
+  saveData(); if(currentPage === 'devis') render('devis'); showToast('Devis supprimé');
+}
+// Ce que voit le client : jamais le prix brut, le temps ni la note interne.
+function dvPapierHtml(d){
+  const t = dvTotaux(d), q = x => Math.max(1, Number(x.qte)||1);
+  return `<div class="dvp">
+    <div class="dvp-haut"><div><b style="font-size:20px">FATH 3D</b><br><span style="color:#555">Impression 3D</span></div><div style="text-align:right"><div style="font-size:24px;font-weight:800;letter-spacing:.06em">DEVIS</div><span style="color:#555">(récapitulatif)</span><br>n° ${mqEsc(d.num)}<br>du ${dvDateFr(d.cree)}<br>valable jusqu'au ${dvDateFr(d.validite)}</div></div>
+    ${d.client ? `<p style="margin:0 0 12px"><b>Pour :</b> ${mqEsc(d.client)}</p>` : ''}
+    ${d.titre ? `<p style="margin:0 0 12px;font-weight:700">${mqEsc(d.titre)}</p>` : ''}
+    <table><thead><tr><th>Désignation</th><th>Taille</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Total</th></tr></thead><tbody>
+    ${(d.lignes||[]).map(x => `<tr><td>${mqEsc(x.nom)}</td><td>${mqEsc(x.taille||'')}</td><td class="n">${q(x)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(q(x)*(Number(x.prix)||0))}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="dvp-total"><div>Total : ${cmdEuros(t.total)}</div></div>
+    ${d.delai ? `<p style="color:#555;font-size:12px;margin-top:14px">Délai prévu : ${mqEsc(d.delai)}</p>` : ''}
+  </div>`;
+}
+const DV_PAPIER_CSS = `.dvp{background:#fff;color:#111;font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;padding:26px 28px;max-width:780px;margin:0 auto}
+  .dvp-haut{display:flex;justify-content:space-between;gap:12px;border-bottom:3px solid #111;padding-bottom:10px;margin-bottom:14px}
+  .dvp table{width:100%;border-collapse:collapse}
+  .dvp th{color:#fff;background:#3a3a3a;font-size:11px;text-transform:uppercase;text-align:left;padding:7px 6px}
+  .dvp td{padding:7px 6px;border-bottom:1px solid #d6d6d6}
+  .dvp tbody tr:nth-child(even) td{background:#ececec}
+  .dvp .n{text-align:right;white-space:nowrap}
+  .dvp-total{display:flex;justify-content:flex-end;margin-top:12px}
+  .dvp-total div{border:2px solid #111;padding:6px 14px;font-size:16px;font-weight:800}`;
+function dvVueClient(id){
+  const d = dvTrouver(id); if(!d) return;
+  document.getElementById('dv-vue')?.remove();
+  const v = document.createElement('div'); v.id = 'dv-vue';
+  v.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;overflow:auto;padding:20px 10px';
+  v.innerHTML = `<style>${DV_PAPIER_CSS}</style><button onclick="document.getElementById('dv-vue').remove()" title="Fermer" style="position:fixed;top:10px;right:12px;border:1px solid #bbb;background:#f4f4f4;color:#333;border-radius:20px;padding:6px 12px;font-size:14px;cursor:pointer">✕ Fermer</button>${dvPapierHtml(d)}`;
+  document.body.append(v);
+}
+function dvPDF(id){
+  const d = dvTrouver(id); if(!d) return;
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Devis ${mqEsc(d.num)} — FATH 3D</title><style>body{margin:0;background:#fff}${DV_PAPIER_CSS}@media print{.dvp{padding:0}}</style></head><body>${dvPapierHtml(d)}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+  const blob = new Blob([pdfLisible(html)], {type:'text/html'});
+  const win = window.open(URL.createObjectURL(blob), '_blank');
+  if(!win) showToast('Autorise les fenêtres pop-up pour exporter', false); else showToast('Devis prêt : choisis « Enregistrer en PDF » 📄', true);
 }
 
 function renderNotes(el, actions) {
@@ -17691,7 +17962,7 @@ function closeSidebar() {
 const FSyncCore = (function(){
   'use strict';
   const LOG_KEYS = ['stockHistory','reassortHistory','stockTagLog'];
-  const KEYED_FORCE = ['products','filaments','sales','depenses','marches','ventesMarche','ventesLigne','boutiquesVentes','recettesManuelles','notes','caisseHistory','hfTemplates','acomptes','tachesRecurrentes','reservations','plansLibres','printQueue','reimpressions','boutiquesExtra','comm','planningJobs','commandes'];
+  const KEYED_FORCE = ['products','filaments','sales','depenses','marches','ventesMarche','ventesLigne','boutiquesVentes','recettesManuelles','notes','caisseHistory','hfTemplates','acomptes','tachesRecurrentes','reservations','plansLibres','printQueue','reimpressions','boutiquesExtra','comm','planningJobs','commandes','devis'];
   const META = {_del:1,_tm:1};
   // [objet parent ('' = racine), nom du compteur, liste concernée]
   const COUNTERS = [
@@ -28380,7 +28651,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer', 'creer_produit']);
+const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer', 'creer_produit', 'creer_devis', 'ajouter_lignes_devis', 'corriger_ligne_devis', 'retirer_ligne_devis', 'ouvrir_devis']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28857,6 +29128,73 @@ const CMD_ACTIONS = {
   },
 };
 Object.assign(ACTIONS, CMD_ACTIONS);
+
+/* ---------- Devis (récapitulatif client) ---------- */
+const dvCourts = l => l.slice(0, 8).map(d => (d.titre || 'devis') + ' pour ' + (d.client || '?'));
+function devisDe(txt) {
+  const tous = dvListe(), ouverts = tous.filter(dvModifiable);
+  if (!String(txt || '').trim()) {
+    const s = currentPage === 'devis' && _dvSel && dvTrouver(_dvSel); if (s) return {d: s};
+    if (ouverts.length === 1) return {d: ouverts[0]};
+    return {erreur: "dire de quel devis il s'agit (client ou titre)", devis: dvCourts(ouverts)};
+  }
+  const n = cmdNorm(txt), ok = v => { const x = cmdNorm(v); return x.length > 1 && (x.includes(n) || n.includes(x)); };
+  let l = tous.filter(d => [d.client, d.titre, d.num].some(ok));
+  if (l.length > 1 && l.some(dvModifiable)) l = l.filter(dvModifiable);
+  if (!l.length) return {erreur: 'aucun devis ne correspond', devis: dvCourts(ouverts)};
+  if (l.length > 1) return {erreur: 'plusieurs devis correspondent, demander lequel', devis: dvCourts(l)};
+  return {d: l[0]};
+}
+function montrerDevis(d) {
+  _dvFiltre = d.etape; _dvSel = d.id;
+  if (currentPage === 'devis') { render('devis'); return; }
+  if (currentPage === 'pos' && caisseCart.length) return;
+  suivre = true; navigate('devis');
+}
+const DV_DIRE = "dis seulement « noté ». Ne relis jamais les prix, le prix brut, le temps ni les totaux : l'écran les montre";
+Object.assign(ACTIONS, {
+  creer_devis({client, titre, type, contact, delai}) {
+    if (!String(client || '').trim() && !String(titre || '').trim()) return {ok: false, erreur: 'il faut au moins le client ou le titre'};
+    const d = dvCreer({client: String(client || '').trim(), titre: String(titre || '').trim(), contact: String(contact || '').trim(), delai: String(delai || '').trim(), typeClient: CMD_TYPES.some(t => t[0] === type) ? type : 'particulier'});
+    saveData(); montrerDevis(d);
+    return {ok: true, devis: (d.titre || 'devis') + ' pour ' + (d.client || '?'), a_dire: 'devis créé et affiché ; demander la première ligne : désignation, taille, prix, et si la personne veut, le prix brut et le temps'};
+  },
+  ajouter_lignes_devis({devis, lignes}) {
+    const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
+    if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
+    const refus = []; let n = 0;
+    for (const l of Array.isArray(lignes) ? lignes : []) {
+      const r = dvLigneChamps(l.nom, l.taille, l.quantite, l.prix, l.prix_brut, l.temps);
+      if (r.erreur) { refus.push({entendu: l.nom || '', raison: r.erreur}); continue; }
+      f.d.lignes.push(r.ligne); n++;
+    }
+    if (n) dvSauver(f.d); montrerDevis(f.d);
+    return {ok: n > 0, ajoutees: n, nb_lignes: f.d.lignes.length, ...(refus.length ? {refus} : {}), a_dire: n ? DV_DIRE : 'rien ajouté : demander de répéter'};
+  },
+  corriger_ligne_devis(a) {
+    const f = devisDe(a.devis); if (!f.d) return {ok: false, ...f};
+    if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
+    const k = Number(a.ligne) - 1, x = f.d.lignes[k]; if (!x) return {ok: false, erreur: 'ligne introuvable', nb_lignes: f.d.lignes.length};
+    const pris = (v, ancien) => v === undefined || v === null || v === '' ? ancien : v;
+    const r = dvLigneChamps(pris(a.nom, x.nom), pris(a.taille, x.taille), pris(a.quantite, x.qte), pris(a.prix, x.prix), pris(a.prix_brut, x.brut),
+      a.temps !== undefined && a.temps !== null && a.temps !== '' ? a.temps : (Number(x.temps) > 0 ? x.temps + ' min' : ''));
+    if (r.erreur) return {ok: false, erreur: r.erreur};
+    Object.assign(x, r.ligne); dvSauver(f.d); montrerDevis(f.d);
+    return {ok: true, ligne: k + 1, a_dire: DV_DIRE};
+  },
+  retirer_ligne_devis({devis, ligne}) {
+    const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
+    if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
+    const k = Number(ligne) - 1; if (!f.d.lignes[k]) return {ok: false, erreur: 'ligne introuvable', nb_lignes: f.d.lignes.length};
+    const nom = f.d.lignes[k].nom; f.d.lignes.splice(k, 1); dvSauver(f.d); montrerDevis(f.d);
+    return {ok: true, retiree: nom, nb_lignes: f.d.lignes.length};
+  },
+  ouvrir_devis({devis}) {
+    const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
+    montrerDevis(f.d);
+    return {ok: true, ouvert: (f.d.titre || 'devis') + ' pour ' + (f.d.client || '?'), nb_lignes: (f.d.lignes || []).length, a_dire: "le devis est affiché ; ne lis aucun montant"};
+  }
+});
 function executer(nom, args) {
   if (!Object.hasOwn(ACTIONS, nom)) return {ok: false, erreur: 'action interdite'};
   // Une vente ou un inventaire dicté depuis une autre page : on revient sur l'écran de Jarvis pour le voir.
@@ -28975,6 +29313,11 @@ const OUTILS = [
   outil('corriger_impression', "Corrige une impression déjà dans le planning. Remplir seulement ce qui change. couleurs et swaps remplacent toute la liste.", {nom: TX, date: TX, debut_actuel: {type: 'STRING', description: 'HH:MM, départ actuel, pour distinguer deux impressions du même nom'}, duree_minutes: NB, couleurs: {type: 'ARRAY', items: TX}, swaps: {type: 'ARRAY', description: 'changements de filament du HueForge, dans l\'ordre, tous à la fois. Ne jamais les inventer', items: {type: 'OBJECT', properties: {part: {type: 'STRING', description: 'couleur qui part'}, nouvelle: {type: 'STRING', description: 'nouvelle couleur'}, heure: {type: 'STRING', description: 'moment du swap depuis le début de l\'impression, HH:MM (2 heures 8 : 02:08)'}}, required: ['part', 'nouvelle', 'heure']}}, imprimante: TX, heure_depart: {type: 'STRING', description: 'HH:MM'}, note: TX}, ['nom']),
   outil('annuler_planification', "Retire du planning les derniers plateaux ajoutés par Jarvis."),
   outil('lire_stock', "Lit le stock et le prix d'un produit.", {produit_id: NB}, ['produit_id']),
+  outil('creer_devis', "Crée un devis (récapitulatif client) et l'affiche (« nouveau devis pour Sophie, 11 figurines sur mesure »).", {client: TX, titre: TX, type: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, delai: TX}),
+  outil('ajouter_lignes_devis', "Ajoute une ou plusieurs lignes libres au devis (« Louve, 15 centimètres, 25 euros, prix brut 8, 4 heures »). devis : client ou titre ; vide = le devis affiché.", {devis: TX, lignes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: TX, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: {type: 'STRING', description: 'ex. 4h, 1h30, 45 min'}}, required: ['nom']}}}, ['lignes']),
+  outil('corriger_ligne_devis', "Corrige une ligne du devis par son numéro (« ligne 3, prix 30 euros »). Ne remplir que ce qui change.", {devis: TX, ligne: NB, nom: TX, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: TX}, ['ligne']),
+  outil('retirer_ligne_devis', "Retire une ligne du devis par son numéro.", {devis: TX, ligne: NB}, ['ligne']),
+  outil('ouvrir_devis', "Ouvre et affiche un devis, retrouvé par le nom du client ou le titre.", {devis: TX}),
   outil('creer_commande', "Crée un bon de commande client et l'affiche (« nouvelle commande pour Video Gamers, Lumière de La Belle et la Bête, 45 euros, livraison mardi 10 heures à la boutique »). Ne remplir que ce qui est dit.", {client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: {type: 'STRING', description: 'ce qui est commandé, tel que dit'}, categorie: TX, prix: {type: 'NUMBER', description: 'prix total dit, jamais inventé'}, acompte: {type: 'NUMBER', description: 'acompte déjà versé, seulement s\'il est dit'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, confirme_doublon: {type: 'BOOLEAN', description: 'true seulement si la personne confirme une deuxième commande identique'}}),
   outil('modifier_commande', "Complète ou corrige un bon de commande. Remplir seulement ce qui change. etape : impression, montage, livraison (à livrer), livree, annulee.", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande, tel que dit'}, client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: TX, categorie: TX, prix: {type: 'NUMBER'}, acompte: {type: 'NUMBER'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}}, ['commande']),
   outil('ajouter_plateaux_commande', "Ajoute à une commande les plateaux de sa production, dans l'ordre dit (« plateau 1 doré 5 heures, plateau 2 blanc 3 heures »).", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande'}, plateaux: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: {type: 'STRING', description: 'nom de la pièce si dit (corps, socle, yeux…)'}, couleur: {type: 'STRING', description: 'couleur dite, jamais inventée'}, duree_minutes: NB, imprimante: TX}}}}, ['commande', 'plateaux']),
@@ -29010,6 +29353,7 @@ Règles :
 - « Nouveau marché à … le … » : creer_marche, puis demande en une seule question ce qui manque (horaires, installation, prix de la place) et ne l'invente jamais. Les stories et le suivi du marché s'ajoutent seuls à l'agenda.
 - « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas. « Montre-moi l'écran des stocks des minimaux », « trie du plus bas » : afficher_stock (marche pour toutes les catégories). Pour le PDF, dis d'appuyer sur « Exporter en PDF » en haut de la page Stock : tu ne peux pas l'ouvrir toi-même.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
+- Devis (récapitulatif pour un client, lignes libres hors catalogue) : « nouveau devis pour … » : creer_devis, puis les lignes avec ajouter_lignes_devis (désignation, taille, quantité si dite, prix ; prix brut et temps seulement s'ils sont dits, sinon laisse vide). « Ligne 3, prix 30 » : corriger_ligne_devis. Après chaque ajout, dis seulement « noté » ou « la suivante ? ». Ne relis jamais un prix, un prix brut, un temps ni un total. Tu ne peux ni accepter ni refuser un devis : c'est le bouton à l'écran.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Ouvre la commande Véro », « montre-moi la commande du Pikachu » : ouvrir_commande. Pat ne retient pas les numéros : désigne toujours une commande par son produit et son client, jamais par son numéro. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
 - Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Nouveau produit au catalogue (« crée un produit », « nouveau produit », « ajoute au catalogue ») : demande ce qui manque, une question à la fois et dans cet ordre : la catégorie, le nom, le prix, puis le stock. N'invente rien. Ensuite creer_produit (jamais article_libre, qui sert seulement à la caisse) : il affiche le produit, demande « je l'enregistre ? », et seulement après « oui » rappelle creer_produit avec confirme à true. Pour compter ou vendre ce produit ensuite, utilise le produit_id renvoyé, avec nom_confirme et choix_confirme à true.
