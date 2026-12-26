@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.78 ✅ (devis : Jarvis vise la bonne ligne, « annule »)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.79 ✅ (devis : double-clic pour modifier, tailles en cm)</div>
     </div>
   </nav>
 
@@ -5056,7 +5056,7 @@ function dvModifiable(d){ return d.etape === 'brouillon' || d.etape === 'envoye'
 function dvCreer(champs){
   let id = Date.now(); while(dvListe().some(d => d.id === id)) id++;
   const cree = todayISO();
-  const d = Object.assign({id, num: dvNumero(), cree, client:'', typeClient:'particulier', contact:'', titre:'', delai:'', validite: dvPlusJours(cree, 30), lignes:[], note:'', etape:'brouillon', commandeId:null}, champs);
+  const d = Object.assign({id, num: dvNumero(), cree, client:'', typeClient:'particulier', contact:'', titre:'', delai:'', unite:'cm', validite: dvPlusJours(cree, 30), lignes:[], note:'', etape:'brouillon', commandeId:null}, champs);
   if(cmdEstPartenaire(d.client)){ d.client = cmdNomPartenaire(d.client); d.typeClient = 'partenaire'; }
   d.majLe = Date.now(); dvListe().push(d); return d;
 }
@@ -5119,7 +5119,7 @@ function renderDevis(el, actions){
     <div class="dv-panel">
       <div class="dv-chips">${DV_ETAPES.map(([k,n]) => `<button class="dv-chip ${_dvFiltre===k?'on':''}" onclick="_dvFiltre='${k}';_dvSel=null;render('devis')">${n} (${nb(k)})</button>`).join('')}</div>
       ${vis.length ? vis.map(d => `<div class="dv-item ${d.id===_dvSel?'on':''}" onclick="dvChoisir(${d.id})"><b>${mqEsc(d.titre||'Devis sans titre')}</b><small>${mqEsc(d.client||'Client ?')}<span class="dv-tag">${(CMD_TYPES.find(t => t[0]===d.typeClient)||CMD_TYPES[0])[1]}</span><br>${mqEsc(d.num)} · ${(d.lignes||[]).length} ligne(s) · modifié le ${dvDateFr(dISO(new Date(d.majLe||Date.now())))}</small></div>`).join('') : `<div class="dv-note">Aucun devis ici.</div>`}
-      <div class="dv-note">Un devis est un récapitulatif simple pour le client. Le prix brut, le temps et la note interne 🔒 ne sont jamais montrés au client.</div>
+      <div class="dv-note">Double-clic (double appui sur tablette) sur une case d'une ligne pour la modifier directement. Un devis est un récapitulatif simple pour le client. Le prix brut, le temps et la note interne 🔒 ne sont jamais montrés au client.</div>
     </div>
     <div class="dv-panel" id="dv-fiche">${sel ? dvFicheHtml(sel) : `<div class="dv-note">Choisis un devis ou crée-en un avec « + Nouveau devis ». Tu peux aussi le dicter à Jarvis en direct : « nouveau devis pour … ».</div>`}</div>
   </div>`;
@@ -5147,7 +5147,7 @@ function dvFicheHtml(d){
     </div>
     <div class="dv-titre">Lignes du devis ${mod ? `<button class="btn btn-secondary btn-sm" onclick="dvLigneForm(${d.id})">+ Ligne</button>` : ''}</div>
     ${ls.length ? `<div class="dv-scroll"><table class="dv-table"><thead><tr><th>#</th><th>Désignation</th><th>Taille</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Total</th><th class="n dv-prive dv-p1">🔒 Prix brut</th><th class="n dv-prive">🔒 Temps</th><th></th></tr></thead><tbody>
-      ${ls.map((x,k) => `<tr${_dvTouche && _dvTouche.id === d.id && _dvTouche.k.includes(k) ? ' style="outline:2px solid var(--accent);outline-offset:-2px;background:rgba(255,229,0,.08)" title="Dernière ligne modifiée"' : ''}><td class="dv-num">${k+1}</td><td><b>${mqEsc(x.nom||'—')}</b></td><td>${mqEsc(x.taille||'—')}</td><td class="n">${Math.max(1, Number(x.qte)||1)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(Math.max(1, Number(x.qte)||1)*(Number(x.prix)||0))}</td><td class="n dv-prive dv-p1">${x.brut===null||x.brut===undefined||x.brut==='' ? '?' : cmdEuros(x.brut)}</td><td class="n dv-prive">${Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : '?'}</td><td style="white-space:nowrap">${mod ? `<button class="dv-mini" title="Modifier cette ligne" onclick="dvLigneForm(${d.id},${k})">✏️</button><button class="dv-mini" title="Retirer cette ligne" onclick="dvLigneRetirer(${d.id},${k})">✕</button>` : ''}</td></tr>`).join('')}
+      ${ls.map((x,k) => { const dc = c => mod ? ` data-dvc="${c}" ondblclick="dvCase(this,${d.id},${k},'${c}')" ontouchend="dvTap(event,this,${d.id},${k},'${c}')" style="cursor:text" title="Double-clic pour modifier"` : ''; return `<tr${_dvTouche && _dvTouche.id === d.id && _dvTouche.k.includes(k) ? ' style="outline:2px solid var(--accent);outline-offset:-2px;background:rgba(255,229,0,.08)" title="Dernière ligne modifiée"' : ''}><td class="dv-num">${k+1}</td><td${dc('nom')}><b>${mqEsc(x.nom||'—')}</b></td><td${dc('taille')}>${mqEsc(dvTaille(x.taille, dvUnite(d))||'—')}</td><td class="n"${dc('qte')}>${Math.max(1, Number(x.qte)||1)}</td><td class="n"${dc('prix')}>${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(Math.max(1, Number(x.qte)||1)*(Number(x.prix)||0))}</td><td class="n dv-prive dv-p1"${dc('brut')}>${x.brut===null||x.brut===undefined||x.brut==='' ? '?' : cmdEuros(x.brut)}</td><td class="n dv-prive"${dc('temps')}>${Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : '?'}</td><td style="white-space:nowrap">${mod ? `<button class="dv-mini" title="Modifier cette ligne" onclick="dvLigneForm(${d.id},${k})">✏️</button><button class="dv-mini" title="Retirer cette ligne" onclick="dvLigneRetirer(${d.id},${k})">✕</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="dv-totaux">
       <div class="dv-tot dv-pr"><label>🔒 Prix brut total</label><b>${cmdEuros(t.brut)}</b></div>
@@ -5185,12 +5185,13 @@ function dvFormulaire(id){
       <div class="form-group"><label class="form-label">Délai prévu</label><input class="form-input" id="df-delai" value="${v('delai')}" placeholder="Ex : 3 semaines après accord"></div>
       <div class="form-group"><label class="form-label">Valable jusqu'au</label><input type="date" class="form-input" id="df-validite" value="${mqEsc(valid)}"></div>
     </div>
+    <div class="form-group"><label class="form-label">Unité des tailles (ajoutée quand tu tapes juste un chiffre)</label><select class="form-input" id="df-unite"><option value="cm" ${dvUnite(d)==='cm'?'selected':''}>Centimètres (cm)</option><option value="mm" ${dvUnite(d)==='mm'?'selected':''}>Millimètres (mm)</option></select></div>
     <div class="form-group"><label class="form-label">🔒 Note interne (jamais montrée au client)</label><textarea class="form-input" id="df-note" rows="3">${v('note')}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="dvEnregistrer(${d ? d.id : 0})">Enregistrer</button></div>`);
 }
 function dvEnregistrer(id){
   const g = k => document.getElementById('df-'+k).value.trim();
-  const champs = {client: g('client'), typeClient: g('type'), contact: g('contact'), titre: g('titre'), delai: g('delai'), validite: g('validite') || dvPlusJours(todayISO(), 30), note: document.getElementById('df-note').value.trim()};
+  const champs = {client: g('client'), typeClient: g('type'), contact: g('contact'), titre: g('titre'), delai: g('delai'), validite: g('validite') || dvPlusJours(todayISO(), 30), unite: g('unite') === 'mm' ? 'mm' : 'cm', note: document.getElementById('df-note').value.trim()};
   if(!champs.client && !champs.titre){ showToast('Indique au moins le client ou le titre', false); return; }
   let d = id ? dvTrouver(id) : null;
   if(d && !dvModifiable(d)){ showToast('Ce devis ne se modifie plus', false); return; }
@@ -5205,7 +5206,7 @@ function dvLigneForm(id, k){
     <div class="modal-title">${x ? '✏️ Ligne '+(k+1) : '+ Nouvelle ligne'} · devis ${mqEsc(d.num)}</div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Désignation</label><input class="form-input" id="dl-nom" value="${v('nom')}" placeholder="Ex : Louve"></div>
-      <div class="form-group"><label class="form-label">Taille</label><input class="form-input" id="dl-taille" value="${v('taille')}" placeholder="Ex : 15 cm"></div>
+      <div class="form-group"><label class="form-label">Taille (${dvUnite(d)})</label><input class="form-input" id="dl-taille" value="${v('taille')}" placeholder="Ex : 15"></div>
     </div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Quantité</label><input type="number" min="1" step="1" class="form-input" id="dl-qte" value="${x ? Math.max(1, Number(x.qte)||1) : 1}"></div>
@@ -5218,6 +5219,14 @@ function dvLigneForm(id, k){
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="dvLigneEnregistrer(${d.id},${x ? k : -1})">Enregistrer</button></div>`);
 }
 // Désignation : première lettre de chaque mot en majuscule (le reste n'est pas touché : « UForge » reste « UForge »).
+// Taille : un simple nombre reçoit l'unité du devis (cm par défaut) ; « 15 centimètres » devient « 15 cm ». Une unité écrite n'est pas changée.
+function dvUnite(d){ return d && d.unite === 'mm' ? 'mm' : 'cm'; }
+function dvTaille(t, unite){
+  let x = String(t ?? '').trim().replace(/\s+/g, ' ');
+  if(!x) return '';
+  x = x.replace(/\s*centim[eè]tres?\b/gi, ' cm').replace(/\s*millim[eè]tres?\b/gi, ' mm');
+  return /^\d+(?:[.,]\d+)?$/.test(x) ? x + ' ' + (unite || 'cm') : x;
+}
 function dvMajuscules(t){ return String(t||'').trim().replace(/\s+/g, ' ').replace(/(^|[\s\-'’])(\p{Ll})/gu, (m, a, l) => a + l.toUpperCase()); }
 function dvLigneChamps(nom, taille, qte, prix, brut, temps){
   const num = v => { if(v === undefined || v === null || String(v).trim() === '') return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n*100)/100 : NaN; };
@@ -5233,9 +5242,38 @@ function dvLigneEnregistrer(id, k){
   const g = c => document.getElementById('dl-'+c).value;
   const r = dvLigneChamps(g('nom'), g('taille'), g('qte'), g('prix'), g('brut'), g('temps'));
   if(r.erreur){ showToast(r.erreur.charAt(0).toUpperCase()+r.erreur.slice(1), false); return; }
+  r.ligne.taille = dvTaille(r.ligne.taille, dvUnite(d));
   if(k >= 0 && d.lignes[k]) Object.assign(d.lignes[k], r.ligne); else d.lignes.push(r.ligne);
   _dvTouche = {id: d.id, k: [k >= 0 ? k : d.lignes.length - 1]};
   _dvSel = d.id; closeModal(); dvSauver(d);
+}
+let _dvTap = {el: null, t: 0};
+function dvTap(ev, td, id, k, champ){
+  const now = Date.now();
+  if(_dvTap.el === td && now - _dvTap.t < 400){ ev.preventDefault(); _dvTap = {el: null, t: 0}; dvCase(td, id, k, champ); }
+  else _dvTap = {el: td, t: now};
+}
+function dvCase(td, id, k, champ){
+  const d = dvTrouver(id), x = d && d.lignes[k]; if(!x || !dvModifiable(d) || td.querySelector('input')) return;
+  const depart = {nom: x.nom || '', taille: x.taille || '', qte: String(Math.max(1, Number(x.qte)||1)), prix: x.prix ?? '', brut: x.brut ?? '', temps: Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : ''}[champ];
+  const nombre = champ === 'qte' || champ === 'prix' || champ === 'brut';
+  td.innerHTML = `<input class="form-input" style="width:100%;min-width:${champ === 'nom' ? 120 : 64}px;padding:4px 6px;font-size:14px;text-align:${nombre ? 'right' : 'left'}" ${nombre ? 'inputmode="decimal"' : ''} placeholder="${champ === 'taille' ? dvUnite(d) : champ === 'temps' ? '4h30' : ''}">`;
+  const inp = td.querySelector('input'); inp.value = String(depart).replace('.', nombre ? ',' : '.');
+  let fini = false;
+  const valider = () => {
+    if(fini) return; fini = true;
+    const v = inp.value.trim();
+    if(v === String(depart).replace('.', nombre ? ',' : '.')){ render('devis'); return; }
+    const val = c => c === champ ? v : ({nom: x.nom, taille: x.taille, qte: x.qte, prix: x.prix, brut: x.brut, temps: Number(x.temps) > 0 ? x.temps + ' min' : ''}[c]);
+    if(champ === 'nom' && !v){ showToast('La désignation ne peut pas être vide', false); render('devis'); return; }
+    const r = dvLigneChamps(val('nom'), val('taille'), val('qte'), val('prix'), val('brut'), val('temps'));
+    if(r.erreur){ showToast(r.erreur.charAt(0).toUpperCase()+r.erreur.slice(1), false); render('devis'); return; }
+    r.ligne.taille = dvTaille(r.ligne.taille, dvUnite(d));
+    Object.assign(x, r.ligne); _dvTouche = {id: d.id, k: [k]}; dvSauver(d);
+  };
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); valider(); } else if(e.key === 'Escape'){ fini = true; render('devis'); } });
+  inp.addEventListener('blur', valider);
+  inp.focus(); inp.select();
 }
 function dvLigneRetirer(id, k){
   const d = dvTrouver(id); if(!d || !dvModifiable(d) || !d.lignes[k]) return;
@@ -5252,10 +5290,10 @@ function dvAccepter(id){
   if(!(d.lignes||[]).length){ showToast('Ajoute au moins une ligne avant', false); return; }
   if(!confirm('Le client accepte le devis « '+(d.titre||d.num)+' » ?\n\nUn bon de commande va être créé avec les mêmes lignes et le même prix. Le devis ne sera plus modifiable.')) return;
   const t = dvTotaux(d), q = x => Math.max(1, Number(x.qte)||1);
-  const detail = d.lignes.map((x,k) => (k+1)+'. '+x.nom+(x.taille?' ('+x.taille+')':'')+(q(x)>1?' ×'+q(x):'')+' — '+cmdEuros(q(x)*(Number(x.prix)||0))).join('\n');
+  const detail = d.lignes.map((x,k) => (k+1)+'. '+x.nom+(x.taille?' ('+dvTaille(x.taille, dvUnite(d))+')':'')+(q(x)>1?' ×'+q(x):'')+' — '+cmdEuros(q(x)*(Number(x.prix)||0))).join('\n');
   const c = cmdCreer({client: d.client, typeClient: d.typeClient, contact: d.contact, produit: d.titre || d.lignes.map(x => x.nom).join(', '), prix: t.total,
     notes: 'Devis n° '+d.num+' accepté le '+dvDateFr(todayISO())+(d.delai?' · délai : '+d.delai:'')+'\n'+detail+(d.note ? '\n\nNote interne : '+d.note : ''),
-    plateaux: d.lignes.map((x,k) => ({id: Date.now()+k, etat: 0, nom: x.nom+(x.taille?' '+x.taille:'')+(q(x)>1?' ×'+q(x):''), couleur: '', duree: (Number(x.temps)||0)*q(x), imprimante: ''})),
+    plateaux: d.lignes.map((x,k) => ({id: Date.now()+k, etat: 0, nom: x.nom+(x.taille?' '+dvTaille(x.taille, dvUnite(d)):'')+(q(x)>1?' ×'+q(x):''), couleur: '', duree: (Number(x.temps)||0)*q(x), imprimante: ''})),
     devisId: d.id});
   d.etape = 'accepte'; d.commandeId = c.id; d.accepteLe = todayISO(); _dvFiltre = 'accepte'; _dvSel = d.id;
   cmdSauver(c); dvSauver(d); showToast('Devis accepté ✅ Bon de commande n° '+c.num+' créé', true);
@@ -5278,7 +5316,7 @@ function dvPapierHtml(d){
     ${d.client ? `<p style="margin:0 0 12px"><b>Pour :</b> ${mqEsc(d.client)}</p>` : ''}
     ${d.titre ? `<p style="margin:0 0 12px;font-weight:700">${mqEsc(d.titre)}</p>` : ''}
     <table><thead><tr><th>Désignation</th><th>Taille</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Total</th></tr></thead><tbody>
-    ${(d.lignes||[]).map(x => `<tr><td>${mqEsc(x.nom)}</td><td>${mqEsc(x.taille||'')}</td><td class="n">${q(x)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(q(x)*(Number(x.prix)||0))}</td></tr>`).join('')}
+    ${(d.lignes||[]).map(x => `<tr><td>${mqEsc(x.nom)}</td><td>${mqEsc(dvTaille(x.taille, dvUnite(d)))}</td><td class="n">${q(x)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(q(x)*(Number(x.prix)||0))}</td></tr>`).join('')}
     </tbody></table>
     <div class="dvp-total"><div>Total : ${cmdEuros(t.total)}</div></div>
     ${d.delai ? `<p style="color:#555;font-size:12px;margin-top:14px">Délai prévu : ${mqEsc(d.delai)}</p>` : ''}
@@ -29189,6 +29227,7 @@ Object.assign(ACTIONS, {
       const r = dvLigneChamps(l.nom, l.taille, l.quantite, l.prix, l.prix_brut, l.temps);
       if (r.erreur) { refus.push({entendu: l.nom || '', raison: r.erreur}); continue; }
       if ((f.d.lignes || []).some(x => cmdNorm(x.nom) === cmdNorm(r.ligne.nom)) && !l.doublon_voulu) { refus.push({entendu: l.nom, raison: "une ligne porte déjà ce nom : pour changer son temps ou son prix, utiliser corriger_ligne_devis avec quelle_ligne ; pour ajouter vraiment une 2e ligne du même nom, renvoyer avec doublon_voulu à true"}); continue; }
+      r.ligne.taille = dvTaille(r.ligne.taille, dvUnite(f.d));
       f.d.lignes.push(r.ligne); nouvelles.push(f.d.lignes.length - 1);
     }
     if (nouvelles.length) { _dvTouche = {id: f.d.id, k: nouvelles}; dvSauver(f.d); } else dvAnnul = null;
@@ -29206,6 +29245,7 @@ Object.assign(ACTIONS, {
       a.temps !== undefined && a.temps !== null && a.temps !== '' ? a.temps : (Number(x.temps) > 0 ? x.temps + ' min' : ''));
     if (r.erreur) return {ok: false, erreur: r.erreur};
     if (!a.nouveau_nom) r.ligne.nom = dvMajuscules(x.nom);   // même nom, juste remis en majuscules
+    r.ligne.taille = dvTaille(r.ligne.taille, dvUnite(f.d));
     dvGarder(f.d, 'correction de la ligne ' + (k + 1) + ' (' + x.nom + ')');
     Object.assign(x, r.ligne); _dvTouche = {id: f.d.id, k: [k]}; dvSauver(f.d); montrerDevis(f.d);
     return {ok: true, ligne_corrigee: {ligne: k + 1, nom: x.nom}, lignes: dvLignesCourtes(f.d), a_dire: "dis seulement « noté, " + x.nom + " ». " + DV_DIRE.replace('dis seulement « noté ». ', '')};
