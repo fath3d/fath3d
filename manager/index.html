@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.77 ✅ (rubrique Devis)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.78 ✅ (devis : Jarvis vise la bonne ligne, « annule »)</div>
     </div>
   </nav>
 
@@ -5043,7 +5043,7 @@ function cmdPlateauEnregistrer(id, k){
 // Récapitulatif simple pour un client (pas un document officiel). Lignes libres hors catalogue.
 // Prix brut, temps et note interne : visibles par Pat seulement, jamais dans la vue client ni le PDF.
 const DV_ETAPES = [['brouillon','Brouillons'],['envoye','Envoyés'],['accepte','Acceptés'],['refuse','Refusés']];
-let _dvFiltre = 'brouillon', _dvSel = null;
+let _dvFiltre = 'brouillon', _dvSel = null, _dvTouche = null;   // _dvTouche : {id, k:[numéros de lignes]} dernière(s) ligne(s) modifiée(s)
 function dvListe(){ if(!Array.isArray(db.devis)) db.devis = []; return db.devis; }
 function dvTrouver(id){ return dvListe().find(d => d.id === id); }
 function dvNumero(){
@@ -5147,7 +5147,7 @@ function dvFicheHtml(d){
     </div>
     <div class="dv-titre">Lignes du devis ${mod ? `<button class="btn btn-secondary btn-sm" onclick="dvLigneForm(${d.id})">+ Ligne</button>` : ''}</div>
     ${ls.length ? `<div class="dv-scroll"><table class="dv-table"><thead><tr><th>#</th><th>Désignation</th><th>Taille</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Total</th><th class="n dv-prive dv-p1">🔒 Prix brut</th><th class="n dv-prive">🔒 Temps</th><th></th></tr></thead><tbody>
-      ${ls.map((x,k) => `<tr><td class="dv-num">${k+1}</td><td><b>${mqEsc(x.nom||'—')}</b></td><td>${mqEsc(x.taille||'—')}</td><td class="n">${Math.max(1, Number(x.qte)||1)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(Math.max(1, Number(x.qte)||1)*(Number(x.prix)||0))}</td><td class="n dv-prive dv-p1">${x.brut===null||x.brut===undefined||x.brut==='' ? '?' : cmdEuros(x.brut)}</td><td class="n dv-prive">${Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : '?'}</td><td style="white-space:nowrap">${mod ? `<button class="dv-mini" title="Modifier cette ligne" onclick="dvLigneForm(${d.id},${k})">✏️</button><button class="dv-mini" title="Retirer cette ligne" onclick="dvLigneRetirer(${d.id},${k})">✕</button>` : ''}</td></tr>`).join('')}
+      ${ls.map((x,k) => `<tr${_dvTouche && _dvTouche.id === d.id && _dvTouche.k.includes(k) ? ' style="outline:2px solid var(--accent);outline-offset:-2px;background:rgba(255,229,0,.08)" title="Dernière ligne modifiée"' : ''}><td class="dv-num">${k+1}</td><td><b>${mqEsc(x.nom||'—')}</b></td><td>${mqEsc(x.taille||'—')}</td><td class="n">${Math.max(1, Number(x.qte)||1)}</td><td class="n">${cmdEuros(x.prix)}</td><td class="n">${cmdEuros(Math.max(1, Number(x.qte)||1)*(Number(x.prix)||0))}</td><td class="n dv-prive dv-p1">${x.brut===null||x.brut===undefined||x.brut==='' ? '?' : cmdEuros(x.brut)}</td><td class="n dv-prive">${Number(x.temps) > 0 ? cmdDureeTexte(x.temps) : '?'}</td><td style="white-space:nowrap">${mod ? `<button class="dv-mini" title="Modifier cette ligne" onclick="dvLigneForm(${d.id},${k})">✏️</button><button class="dv-mini" title="Retirer cette ligne" onclick="dvLigneRetirer(${d.id},${k})">✕</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="dv-totaux">
       <div class="dv-tot dv-pr"><label>🔒 Prix brut total</label><b>${cmdEuros(t.brut)}</b></div>
@@ -5217,10 +5217,12 @@ function dvLigneForm(id, k){
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button><button class="btn btn-primary" onclick="dvLigneEnregistrer(${d.id},${x ? k : -1})">Enregistrer</button></div>`);
 }
+// Désignation : première lettre de chaque mot en majuscule (le reste n'est pas touché : « UForge » reste « UForge »).
+function dvMajuscules(t){ return String(t||'').trim().replace(/\s+/g, ' ').replace(/(^|[\s\-'’])(\p{Ll})/gu, (m, a, l) => a + l.toUpperCase()); }
 function dvLigneChamps(nom, taille, qte, prix, brut, temps){
   const num = v => { if(v === undefined || v === null || String(v).trim() === '') return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n*100)/100 : NaN; };
   const t = String(temps ?? '').trim(), tm = t ? cmdDureeMinutes(t.replace(/\s*heures?\b/i, 'h').replace(/\s*minutes?\b/i, ' min')) : 0;
-  const r = {nom: String(nom||'').trim(), taille: String(taille||'').trim(), qte: Math.max(1, parseInt(qte)||1), prix: num(prix), brut: num(brut), temps: tm || null};
+  const r = {nom: dvMajuscules(nom), taille: String(taille||'').trim(), qte: Math.max(1, parseInt(qte)||1), prix: num(prix), brut: num(brut), temps: tm || null};
   if(Number.isNaN(r.prix) || Number.isNaN(r.brut)) return {erreur: 'prix non compris'};
   if(t && !tm) return {erreur: 'temps non compris : écris par exemple 4h, 1h30 ou 45 min'};
   if(!r.nom) return {erreur: 'il manque la désignation'};
@@ -5232,6 +5234,7 @@ function dvLigneEnregistrer(id, k){
   const r = dvLigneChamps(g('nom'), g('taille'), g('qte'), g('prix'), g('brut'), g('temps'));
   if(r.erreur){ showToast(r.erreur.charAt(0).toUpperCase()+r.erreur.slice(1), false); return; }
   if(k >= 0 && d.lignes[k]) Object.assign(d.lignes[k], r.ligne); else d.lignes.push(r.ligne);
+  _dvTouche = {id: d.id, k: [k >= 0 ? k : d.lignes.length - 1]};
   _dvSel = d.id; closeModal(); dvSauver(d);
 }
 function dvLigneRetirer(id, k){
@@ -28651,7 +28654,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer', 'creer_produit', 'creer_devis', 'ajouter_lignes_devis', 'corriger_ligne_devis', 'retirer_ligne_devis', 'ouvrir_devis']);
+const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer', 'creer_produit', 'creer_devis', 'ajouter_lignes_devis', 'corriger_ligne_devis', 'retirer_ligne_devis', 'ouvrir_devis', 'annuler_devis']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -29152,47 +29155,80 @@ function montrerDevis(d) {
   suivre = true; navigate('devis');
 }
 const DV_DIRE = "dis seulement « noté ». Ne relis jamais les prix, le prix brut, le temps ni les totaux : l'écran les montre";
+// Ce que Jarvis sait des lignes : numéro, désignation, taille (jamais les montants).
+const dvLignesCourtes = d => (d.lignes || []).map((x, k) => ({ligne: k + 1, nom: x.nom, ...(x.taille ? {taille: x.taille} : {})}));
+let dvAnnul = null;   // copie des lignes avant la dernière modification faite par Jarvis
+const dvGarder = (d, quoi) => { dvAnnul = {id: d.id, lignes: JSON.parse(JSON.stringify(d.lignes || [])), quoi}; };
+// Retrouve la ligne visée : d'abord le nom exact, puis un nom qui contient ce qui est dit ; le numéro sert de secours.
+function dvLigneVisee(d, quelle, numero) {
+  const ls = d.lignes || [], n = cmdNorm(quelle);
+  if (n) {
+    let k = ls.map((x, i) => cmdNorm(x.nom) === n ? i : -1).filter(i => i >= 0);
+    if (!k.length) k = ls.map((x, i) => cmdNorm(x.nom).includes(n) ? i : -1).filter(i => i >= 0);
+    if (k.length > 1 && numero && k.includes(Number(numero) - 1)) return {k: Number(numero) - 1};
+    if (k.length === 1) return {k: k[0]};
+    if (k.length > 1) return {erreur: 'plusieurs lignes correspondent, demander laquelle', lignes: k.map(i => ({ligne: i + 1, nom: ls[i].nom}))};
+    return {erreur: "aucune ligne ne porte ce nom : rien n'a été changé", lignes: dvLignesCourtes(d)};
+  }
+  const k = Number(numero) - 1; if (ls[k]) return {k};
+  return {erreur: 'dire quelle ligne (son nom)', lignes: dvLignesCourtes(d)};
+}
 Object.assign(ACTIONS, {
   creer_devis({client, titre, type, contact, delai}) {
     if (!String(client || '').trim() && !String(titre || '').trim()) return {ok: false, erreur: 'il faut au moins le client ou le titre'};
     const d = dvCreer({client: String(client || '').trim(), titre: String(titre || '').trim(), contact: String(contact || '').trim(), delai: String(delai || '').trim(), typeClient: CMD_TYPES.some(t => t[0] === type) ? type : 'particulier'});
     saveData(); montrerDevis(d);
-    return {ok: true, devis: (d.titre || 'devis') + ' pour ' + (d.client || '?'), a_dire: 'devis créé et affiché ; demander la première ligne : désignation, taille, prix, et si la personne veut, le prix brut et le temps'};
+    dvAnnul = null; _dvTouche = null;
+    return {ok: true, devis: (d.titre || 'devis') + ' pour ' + (d.client || '?'), lignes: [], a_dire: 'devis créé et affiché ; demander la première ligne : désignation, taille, prix, et si la personne veut, le prix brut et le temps'};
   },
   ajouter_lignes_devis({devis, lignes}) {
     const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
     if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
-    const refus = []; let n = 0;
+    const refus = [], nouvelles = []; dvGarder(f.d, 'ajout');
     for (const l of Array.isArray(lignes) ? lignes : []) {
       const r = dvLigneChamps(l.nom, l.taille, l.quantite, l.prix, l.prix_brut, l.temps);
       if (r.erreur) { refus.push({entendu: l.nom || '', raison: r.erreur}); continue; }
-      f.d.lignes.push(r.ligne); n++;
+      if ((f.d.lignes || []).some(x => cmdNorm(x.nom) === cmdNorm(r.ligne.nom)) && !l.doublon_voulu) { refus.push({entendu: l.nom, raison: "une ligne porte déjà ce nom : pour changer son temps ou son prix, utiliser corriger_ligne_devis avec quelle_ligne ; pour ajouter vraiment une 2e ligne du même nom, renvoyer avec doublon_voulu à true"}); continue; }
+      f.d.lignes.push(r.ligne); nouvelles.push(f.d.lignes.length - 1);
     }
-    if (n) dvSauver(f.d); montrerDevis(f.d);
-    return {ok: n > 0, ajoutees: n, nb_lignes: f.d.lignes.length, ...(refus.length ? {refus} : {}), a_dire: n ? DV_DIRE : 'rien ajouté : demander de répéter'};
+    if (nouvelles.length) { _dvTouche = {id: f.d.id, k: nouvelles}; dvSauver(f.d); } else dvAnnul = null;
+    montrerDevis(f.d);
+    return {ok: nouvelles.length > 0, ajoutees: nouvelles.length, lignes: dvLignesCourtes(f.d), ...(refus.length ? {refus} : {}), a_dire: nouvelles.length ? DV_DIRE : 'rien ajouté : voir refus'};
   },
   corriger_ligne_devis(a) {
     const f = devisDe(a.devis); if (!f.d) return {ok: false, ...f};
     if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
-    const k = Number(a.ligne) - 1, x = f.d.lignes[k]; if (!x) return {ok: false, erreur: 'ligne introuvable', nb_lignes: f.d.lignes.length};
-    const pris = (v, ancien) => v === undefined || v === null || v === '' ? ancien : v;
-    const r = dvLigneChamps(pris(a.nom, x.nom), pris(a.taille, x.taille), pris(a.quantite, x.qte), pris(a.prix, x.prix), pris(a.prix_brut, x.brut),
+    const v = dvLigneVisee(f.d, a.quelle_ligne, a.ligne); if (v.erreur) return {ok: false, ...v};
+    const k = v.k, x = f.d.lignes[k];
+    const pris = (val, ancien) => val === undefined || val === null || val === '' ? ancien : val;
+    // La désignation ne change que si un nouveau nom est demandé explicitement.
+    const r = dvLigneChamps(pris(a.nouveau_nom, x.nom), pris(a.taille, x.taille), pris(a.quantite, x.qte), pris(a.prix, x.prix), pris(a.prix_brut, x.brut),
       a.temps !== undefined && a.temps !== null && a.temps !== '' ? a.temps : (Number(x.temps) > 0 ? x.temps + ' min' : ''));
     if (r.erreur) return {ok: false, erreur: r.erreur};
-    Object.assign(x, r.ligne); dvSauver(f.d); montrerDevis(f.d);
-    return {ok: true, ligne: k + 1, a_dire: DV_DIRE};
+    if (!a.nouveau_nom) r.ligne.nom = dvMajuscules(x.nom);   // même nom, juste remis en majuscules
+    dvGarder(f.d, 'correction de la ligne ' + (k + 1) + ' (' + x.nom + ')');
+    Object.assign(x, r.ligne); _dvTouche = {id: f.d.id, k: [k]}; dvSauver(f.d); montrerDevis(f.d);
+    return {ok: true, ligne_corrigee: {ligne: k + 1, nom: x.nom}, lignes: dvLignesCourtes(f.d), a_dire: "dis seulement « noté, " + x.nom + " ». " + DV_DIRE.replace('dis seulement « noté ». ', '')};
   },
-  retirer_ligne_devis({devis, ligne}) {
+  retirer_ligne_devis({devis, ligne, quelle_ligne}) {
     const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
     if (!dvModifiable(f.d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
-    const k = Number(ligne) - 1; if (!f.d.lignes[k]) return {ok: false, erreur: 'ligne introuvable', nb_lignes: f.d.lignes.length};
-    const nom = f.d.lignes[k].nom; f.d.lignes.splice(k, 1); dvSauver(f.d); montrerDevis(f.d);
-    return {ok: true, retiree: nom, nb_lignes: f.d.lignes.length};
+    const v = dvLigneVisee(f.d, quelle_ligne, ligne); if (v.erreur) return {ok: false, ...v};
+    const nom = f.d.lignes[v.k].nom; dvGarder(f.d, 'retrait de la ligne ' + nom);
+    f.d.lignes.splice(v.k, 1); _dvTouche = null; dvSauver(f.d); montrerDevis(f.d);
+    return {ok: true, retiree: nom, lignes: dvLignesCourtes(f.d)};
+  },
+  annuler_devis() {
+    const d = dvAnnul && dvTrouver(dvAnnul.id); if (!d) return {ok: false, erreur: 'rien à annuler'};
+    if (!dvModifiable(d)) return {ok: false, erreur: 'ce devis est accepté ou refusé, il ne se modifie plus'};
+    const quoi = dvAnnul.quoi; d.lignes = dvAnnul.lignes; dvAnnul = null;
+    _dvTouche = null; dvSauver(d); montrerDevis(d);
+    return {ok: true, annule: quoi, lignes: dvLignesCourtes(d), a_dire: 'dire que la dernière modification est annulée, sans lire de montant'};
   },
   ouvrir_devis({devis}) {
     const f = devisDe(devis); if (!f.d) return {ok: false, ...f};
     montrerDevis(f.d);
-    return {ok: true, ouvert: (f.d.titre || 'devis') + ' pour ' + (f.d.client || '?'), nb_lignes: (f.d.lignes || []).length, a_dire: "le devis est affiché ; ne lis aucun montant"};
+    return {ok: true, ouvert: (f.d.titre || 'devis') + ' pour ' + (f.d.client || '?'), lignes: dvLignesCourtes(f.d), a_dire: "le devis est affiché ; ne lis aucun montant"};
   }
 });
 function executer(nom, args) {
@@ -29314,9 +29350,10 @@ const OUTILS = [
   outil('annuler_planification', "Retire du planning les derniers plateaux ajoutés par Jarvis."),
   outil('lire_stock', "Lit le stock et le prix d'un produit.", {produit_id: NB}, ['produit_id']),
   outil('creer_devis', "Crée un devis (récapitulatif client) et l'affiche (« nouveau devis pour Sophie, 11 figurines sur mesure »).", {client: TX, titre: TX, type: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, delai: TX}),
-  outil('ajouter_lignes_devis', "Ajoute une ou plusieurs lignes libres au devis (« Louve, 15 centimètres, 25 euros, prix brut 8, 4 heures »). devis : client ou titre ; vide = le devis affiché.", {devis: TX, lignes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: TX, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: {type: 'STRING', description: 'ex. 4h, 1h30, 45 min'}}, required: ['nom']}}}, ['lignes']),
-  outil('corriger_ligne_devis', "Corrige une ligne du devis par son numéro (« ligne 3, prix 30 euros »). Ne remplir que ce qui change.", {devis: TX, ligne: NB, nom: TX, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: TX}, ['ligne']),
-  outil('retirer_ligne_devis', "Retire une ligne du devis par son numéro.", {devis: TX, ligne: NB}, ['ligne']),
+  outil('ajouter_lignes_devis', "Ajoute une ou plusieurs lignes libres au devis (« Louve, 15 centimètres, 25 euros, prix brut 8, 4 heures »). devis : client ou titre ; vide = le devis affiché.", {devis: TX, lignes: {type: 'ARRAY', items: {type: 'OBJECT', properties: {nom: TX, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: {type: 'STRING', description: 'ex. 4h, 1h30, 45 min'}, doublon_voulu: {type: 'BOOLEAN'}}, required: ['nom']}}}, ['lignes']),
+  outil('corriger_ligne_devis', "Corrige une ligne existante du devis (« caneton, 3 h 07 », « Louve, prix 30 »). quelle_ligne : la désignation dite, pour retrouver la ligne. Ne remplir que ce qui change. nouveau_nom seulement si la personne demande de renommer la ligne.", {devis: TX, quelle_ligne: {type: 'STRING', description: 'désignation de la ligne visée, telle que dite'}, ligne: {type: 'INTEGER', description: 'numéro, seulement s\'il est dit'}, nouveau_nom: {type: 'STRING', description: 'seulement pour renommer'}, taille: TX, quantite: NB, prix: {type: 'NUMBER'}, prix_brut: {type: 'NUMBER'}, temps: TX}),
+  outil('retirer_ligne_devis', "Retire une ligne du devis (par sa désignation, ou son numéro s'il est dit).", {devis: TX, quelle_ligne: TX, ligne: NB}),
+  outil('annuler_devis', "Annule la dernière modification faite par Jarvis sur un devis (« annule », « remets comme avant »)."),
   outil('ouvrir_devis', "Ouvre et affiche un devis, retrouvé par le nom du client ou le titre.", {devis: TX}),
   outil('creer_commande', "Crée un bon de commande client et l'affiche (« nouvelle commande pour Video Gamers, Lumière de La Belle et la Bête, 45 euros, livraison mardi 10 heures à la boutique »). Ne remplir que ce qui est dit.", {client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: {type: 'STRING', description: 'ce qui est commandé, tel que dit'}, categorie: TX, prix: {type: 'NUMBER', description: 'prix total dit, jamais inventé'}, acompte: {type: 'NUMBER', description: 'acompte déjà versé, seulement s\'il est dit'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, confirme_doublon: {type: 'BOOLEAN', description: 'true seulement si la personne confirme une deuxième commande identique'}}),
   outil('modifier_commande', "Complète ou corrige un bon de commande. Remplir seulement ce qui change. etape : impression, montage, livraison (à livrer), livree, annulee.", {commande: {type: 'STRING', description: 'numéro, produit ou client de la commande, tel que dit'}, client: TX, type_client: {type: 'STRING', enum: ['particulier', 'pro', 'partenaire']}, contact: TX, produit: TX, categorie: TX, prix: {type: 'NUMBER'}, acompte: {type: 'NUMBER'}, date_livraison: {type: 'STRING', description: 'AAAA-MM-JJ'}, heure_livraison: {type: 'STRING', description: 'HH:MM'}, lieu: TX, notes: TX, etape: {type: 'STRING', enum: ['impression', 'montage', 'livraison', 'livree', 'annulee']}}, ['commande']),
@@ -29353,7 +29390,7 @@ Règles :
 - « Nouveau marché à … le … » : creer_marche, puis demande en une seule question ce qui manque (horaires, installation, prix de la place) et ne l'invente jamais. Les stories et le suivi du marché s'ajoutent seuls à l'agenda.
 - « Qu'est-ce que je lance après ? » : lire_planning. « Qu'est-ce qui manque en minimaux ? » : stocks_bas. « Montre-moi l'écran des stocks des minimaux », « trie du plus bas » : afficher_stock (marche pour toutes les catégories). Pour le PDF, dis d'appuyer sur « Exporter en PDF » en haut de la page Stock : tu ne peux pas l'ouvrir toi-même.
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
-- Devis (récapitulatif pour un client, lignes libres hors catalogue) : « nouveau devis pour … » : creer_devis, puis les lignes avec ajouter_lignes_devis (désignation, taille, quantité si dite, prix ; prix brut et temps seulement s'ils sont dits, sinon laisse vide). « Ligne 3, prix 30 » : corriger_ligne_devis. Après chaque ajout, dis seulement « noté » ou « la suivante ? ». Ne relis jamais un prix, un prix brut, un temps ni un total. Tu ne peux ni accepter ni refuser un devis : c'est le bouton à l'écran.
+- Devis (récapitulatif pour un client, lignes libres hors catalogue) : « nouveau devis pour … » : creer_devis, puis les lignes avec ajouter_lignes_devis (désignation, taille, quantité si dite, prix ; prix brut et temps seulement s'ils sont dits, sinon laisse vide). Une désignation qui existe déjà avec un temps ou un prix (« caneton, 3 h 07 ») : c'est une correction, corriger_ligne_devis avec quelle_ligne = la désignation dite (jamais un numéro deviné) ; ne remplis nouveau_nom que si la personne demande de renommer. Les réponses donnent la liste des lignes (numéro et nom) : sers-t'en pour viser la bonne. « Annule », « remets comme avant » : annuler_devis. Après chaque ajout, dis seulement « noté » ou « la suivante ? ». Ne relis jamais un prix, un prix brut, un temps ni un total. Tu ne peux ni accepter ni refuser un devis : c'est le bouton à l'écran.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Ouvre la commande Véro », « montre-moi la commande du Pikachu » : ouvrir_commande. Pat ne retient pas les numéros : désigne toujours une commande par son produit et son client, jamais par son numéro. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
 - Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
 - Nouveau produit au catalogue (« crée un produit », « nouveau produit », « ajoute au catalogue ») : demande ce qui manque, une question à la fois et dans cet ordre : la catégorie, le nom, le prix, puis le stock. N'invente rien. Ensuite creer_produit (jamais article_libre, qui sert seulement à la caisse) : il affiche le produit, demande « je l'enregistre ? », et seulement après « oui » rappelle creer_produit avec confirme à true. Pour compter ou vendre ce produit ensuite, utilise le produit_id renvoyé, avec nom_confirme et choix_confirme à true.
