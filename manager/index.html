@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.74 ✅ (corbeille des commandes, « Jarvis, termine »)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.75 ✅ (reprendre les données du cloud)</div>
     </div>
   </nav>
 
@@ -18030,7 +18030,7 @@ const FSync = (function(){
   const RETRY = [5, 15, 60, 120, 300];
   let attached = false, running = false, queued = false, base = null, status = 'init', info = {};
   let timer = null, retryN = 0, lastOk = 0, lastCloudHash = '', lastSnapHash = '', pendingRender = false;
-  let syncedHash = '', consec = 0, allowShrink = null, forceDet = false, firstSyncPromise = null, acctChanged = false, pendingCount = null, pendingAt = 0, sizeWarned = false;
+  let syncedHash = '', consec = 0, allowShrink = null, forceDet = false, firstSyncPromise = null, acctChanged = false, takeCloud = false, pendingCount = null, pendingAt = 0, sizeWarned = false;
 
   // ---------- petit coffre local (IndexedDB) : photo de la dernière synchro + sauvegardes ----------
   let _idb = null;
@@ -18155,7 +18155,7 @@ const FSync = (function(){
     } else if(status === 'blocked'){
       const g = (info.guard || []).map(x => x.key+' : '+x.from+' → '+x.to).join(' ; ');
       b.style.display = 'flex';
-      b.innerHTML = '<span>🛑 Fusion bloquée : une liste perdrait beaucoup de lignes ('+g+'). Rien n\'a été envoyé.</span><button onclick="FSync.allowShrinkOnce()">C\'est voulu, autoriser</button><button onclick="FSync.openPanel()">Détails</button>';
+      b.innerHTML = '<span>🛑 Fusion bloquée : une liste perdrait beaucoup de lignes ('+g+'). Rien n\'a été envoyé.</span><button onclick="FSync.takeCloudOnce()">☁️ Reprendre les données du cloud</button><button onclick="FSync.allowShrinkOnce()">C\'est voulu, autoriser</button><button onclick="FSync.openPanel()">Détails</button>';
     } else b.style.display = 'none';
   }
 
@@ -18187,7 +18187,7 @@ const FSync = (function(){
       snap = C.clone(db);
       const opts = {allowShrink, seed: (base ? null : (typeof defaultData !== 'undefined' ? defaultData : null)), onSeedStrip: n => { try { logEvt('Catalogue de départ ignoré ('+n+' lignes) : les données du cloud ont été gardées'); } catch(e){} }};
       const res = await window.cloudMergeWrite(cloud => {
-        if(acctChanged) return cloud ? {merged: cloud, write: false} : {merged: snap, write: true};
+        if(acctChanged || takeCloud) return cloud ? {merged: cloud, write: false} : {merged: snap, write: true};
         if(!cloud) return {merged: snap, write: true};
         const merged = C.mergeDb(base, snap, cloud, opts);
         return {merged, write: C.stable(merged) !== C.stable(cloud)};
@@ -18196,9 +18196,10 @@ const FSync = (function(){
       lastCloudHash = C.h(res.payload || '');
       if(!C.eq(db, merged) && merged){ await backupNow('avant fusion cloud', true); }
       else await backupNow('automatique', false);
-      const rep = acctChanged;
+      const rep = acctChanged || takeCloud, repris = takeCloud;
       const stats = applyMerged(snap, merged, rep);
-      acctChanged = false; allowShrink = null;
+      acctChanged = false; takeCloud = false; allowShrink = null;
+      if(repris){ logEvt('Données du cloud reprises sur cet appareil (copie gardée dans les sauvegardes)'); showToast('☁️ Données du cloud reprises. L\'ancienne version de cet appareil est gardée dans Détails → sauvegardes.', true); }
       base = C.clone(merged); await saveBase();
       lastOk = Date.now(); retryN = 0;
       let n = 0; try { n = C.countPending(db, base) || 0; } catch(e){}
@@ -18319,6 +18320,12 @@ const FSync = (function(){
   // ---------- actions visibles ----------
   function syncNowUi(){ retryN = 0; syncNow('manuel'); }
   function allowShrinkOnce(){ allowShrink = true; syncNow('autorisé'); }
+  // Appareil resté éteint longtemps : on garde une copie de ses données, puis on les remplace par celles du cloud (rien n'est envoyé).
+  async function takeCloudOnce(){
+    if(!confirm('Remplacer les données de cet appareil par celles du cloud ?\n\nUne copie de ce qu\'il y a sur cet appareil est gardée d\'abord (Détails → sauvegardes). Le cloud n\'est pas modifié.')) return;
+    try { await backupNow('avant reprise du cloud', true); } catch(e){ showToast('Copie impossible : rien n\'a été changé', false); return; }
+    takeCloud = true; syncNow('reprise du cloud');
+  }
   async function openPanel(){
     let bks = []; try { bks = (await idbAll('backups')).sort((a,b) => b.ts - a.ts); } catch(e){}
     let lg = []; try { lg = JSON.parse(lsGet(LS_LOG) || '[]').reverse().slice(0, 12); } catch(e){}
@@ -18350,7 +18357,7 @@ const FSync = (function(){
   function markImport(){ forceDet = true; allowShrink = true; }
 
   init();
-  const api = {backupNow, start, afterStart, attach, detach, beforeSave, afterSave, syncNow, syncNowUi, allowShrinkOnce, openPanel, renderNow, downloadBackup, restoreBackup, markImport, postMerge,
+  const api = {backupNow, start, afterStart, attach, detach, beforeSave, afterSave, syncNow, syncNowUi, allowShrinkOnce, takeCloudOnce, openPanel, renderNow, downloadBackup, restoreBackup, markImport, postMerge,
     _state: () => ({status, attached, running, base, dirty: getDirty(), info}), _core: C};
   window.FSync = api;
   return api;
