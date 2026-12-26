@@ -963,7 +963,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.75 ✅ (reprendre les données du cloud)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.76 ✅ (Jarvis crée un produit au catalogue)</div>
     </div>
   </nav>
 
@@ -28380,7 +28380,7 @@ const entier = (v, min) => { const n = Number(v); return Number.isInteger(n) && 
 
 /* ---------- Pages et planning ---------- */
 let suivre = false, repere = null, dernierLot = null;   // suivre : le micro reste ouvert sur une page ouverte par Jarvis
-const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer']);
+const SANS_ECRAN = new Set(['voir_recap_boutique', 'ouvrir_commande', 'ouvrir_page', 'afficher_stock', 'journee', 'ajouter_tache', 'cocher_tache', 'retirer_tache', 'creer_marche', 'defiler', 'lire_planning', 'stocks_bas', 'planifier_impressions', 'corriger_impression', 'annuler_planification', 'lire_stock', 'creer_commande', 'modifier_commande', 'ajouter_plateaux_commande', 'corriger_plateau_commande', 'etat_plateaux_commande', 'lire_commandes', 'terminer', 'creer_produit']);
 const PAGES = () => DEFAULT_NAV.map(n => [n.page, n.label]);
 const jourValide = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(new Date(d + 'T12:00:00')) ? d : null;
 const palette = () => [...(typeof FILAMENT_PALETTE !== 'undefined' ? FILAMENT_PALETTE : []), ...(db.customFilColors || [])];
@@ -28411,6 +28411,28 @@ function planning(jour) {   // seulement les impressions : aucun montant
 }
 
 /* ---------- Actions que Jarvis peut demander ---------- */
+let produitAttente = null, dernierCree = null;
+function montrerProduit(a) {
+  const e = x => String(x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  openModal(`<div class="modal-title">🆕 Nouveau produit (Jarvis)</div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:16px;margin:10px 0 14px">
+      <span style="color:var(--muted)">Nom</span><b>${e(a.nom)}</b>
+      <span style="color:var(--muted)">Catégorie</span><b>${e(a.categorie)}</b>
+      <span style="color:var(--muted)">Prix</span><b>${a.prix.toFixed(2).replace('.', ',')} €</b>
+      <span style="color:var(--muted)">Stock maison</span><b>${a.stock}</b></div>
+    <div style="color:var(--muted);font-size:12px;margin-bottom:12px">Pas encore enregistré. Dis « oui » à Jarvis ou touche Enregistrer.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="jlProduitAnnuler()">Annuler</button><button class="btn btn-primary" onclick="jlProduitEnregistrer()">✅ Enregistrer</button></div>`);
+}
+function enregistrerProduit(a) {
+  const p = {id: getNextProductId(), categorie: a.categorie, name: a.nom, emoji: emojiForCat(a.categorie), price: a.prix, filamentG: 0, stocks: {maison: a.stock, marche: 0, artComplices: 0, btvero: 0, videoGamers: 0}};
+  db.products.push(p); saveData(); produitAttente = null; dernierCree = p.id;
+  if (document.getElementById('modal-overlay')?.classList.contains('open') && /Nouveau produit \(Jarvis\)/.test(document.getElementById('modal-content').textContent)) closeModal();
+  showToast('Produit créé ✅ ' + p.name, true);
+  if (currentPage === 'products') render('products');
+  return p;
+}
+window.jlProduitEnregistrer = () => { if (!produitAttente) { closeModal(); return; } const p = enregistrerProduit(produitAttente); if (pret) envoyer({clientContent: {turns: [{role: 'user', parts: [{text: '[Produit enregistré au doigt : ' + p.name + ', produit_id ' + p.id + '. Ne réponds pas.]'}]}], turnComplete: false}}); };
+window.jlProduitAnnuler = () => { produitAttente = null; closeModal(); if (pret) envoyer({clientContent: {turns: [{role: 'user', parts: [{text: "[Création du produit annulée au doigt, rien n'a été créé. Ne réponds pas.]"}]}], turnComplete: false}}); };
 const ACTIONS = {
   terminer() { demanderFin(); return {ok: true, a_dire: 'dire seulement « à bientôt »'}; },
   changer_mode({mode}) {
@@ -28791,6 +28813,24 @@ const CMD_ACTIONS = {
     if (r.length > 1) return {ok: false, erreur: 'plusieurs tâches possibles, demander laquelle', choix: r.map(x => x.label)};
     return {ok: false, erreur: 'tâche introuvable'};
   },
+  // Nouveau produit au catalogue, comme « + Produit » : d'abord affiché à l'écran, enregistré seulement après « oui » (ou le bouton).
+  creer_produit({nom, categorie, prix, stock, confirme}) {
+    const n = String(nom || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    const cats = [...new Set([...db.products.map(x => x.categorie), ...(db.customCategories || [])].filter(Boolean))];
+    const cat = cats.find(c => norm(c) === norm(categorie));
+    const px = Number(String(prix ?? '').replace(',', '.')), st = stock === undefined || stock === null || stock === '' ? null : entier(stock, 0);
+    const manque = [!n && 'le nom', !cat && 'la catégorie', !(prix !== undefined && prix !== null && prix !== '' && px >= 0) && 'le prix', st === null && 'le stock'].filter(Boolean);
+    if (manque.length) return {ok: false, manque, ...(categorie && !cat ? {erreur: 'catégorie inconnue', categories: cats} : {}), a_dire: "demander ce qui manque, une question à la fois ; rien n'a été créé"};
+    const a = {nom: n, categorie: cat, prix: Math.round(px * 100) / 100, stock: st};
+    const deja = db.products.find(x => norm(x.name) === norm(n) && x.categorie === cat);
+    if (deja) return confirme && produitAttente === null && dernierCree === deja.id ? {ok: true, produit_id: deja.id, deja_enregistre: true, a_dire: 'dire « créé »'} : {ok: false, erreur: 'ce produit existe déjà dans cette catégorie', produit_id: deja.id};
+    if (!confirme || !produitAttente || JSON.stringify(produitAttente) !== JSON.stringify(a)) {
+      produitAttente = a; montrerProduit(a);
+      return {ok: true, affiche: true, ...a, a_dire: "le produit est affiché à l'écran, pas encore enregistré : demander seulement « je l'enregistre ? ». Si oui, rappeler creer_produit avec les mêmes valeurs et confirme à true ; si une valeur change, la rappeler sans confirme"};
+    }
+    const p = enregistrerProduit(a);
+    return {ok: true, produit_id: p.id, ...a, a_dire: "dire « créé ». Pour le compter ensuite à l'inventaire ou le vendre, utiliser ce produit_id avec nom_confirme et choix_confirme à true"};
+  },
   creer_marche({ville, date, date_fin, horaires, installation, prix_place, type, paiement}) {
     const v = String(ville || '').trim().toUpperCase(), d = jourValide(date);
     if (!v) return {ok: false, erreur: 'il manque le nom ou la ville du marché'};
@@ -28944,6 +28984,7 @@ const OUTILS = [
   outil('ajouter_tache', "Note une tâche dans l'agenda : pour un jour, ou qui revient tous les jours ou chaque semaine.", {texte: TX, date: {type: 'STRING', description: "AAAA-MM-JJ, aujourd'hui par défaut"}, repetition: {type: 'STRING', enum: ['aucune', 'tous_les_jours', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']}}, ['texte']),
   outil('cocher_tache', "Coche une tâche du jour comme faite (fait false pour la décocher).", {texte: TX, date: TX, fait: {type: 'BOOLEAN'}}, ['texte']),
   outil('retirer_tache', "Retire une tâche notée par erreur, ou arrête une tâche qui revient.", {texte: TX, date: TX}, ['texte']),
+  outil('creer_produit', "Crée un nouveau produit au catalogue (« nouveau produit », « crée le produit dragon ice au catalogue »). N'appeler qu'une fois connus le nom, la catégorie, le prix et le stock maison. Le premier appel affiche le produit à l'écran ; il n'est enregistré qu'au second appel, avec confirme à true, après le « oui ».", {nom: TX, categorie: {type: 'STRING', description: 'une catégorie existante du catalogue'}, prix: {type: 'NUMBER'}, stock: NB, confirme: {type: 'BOOLEAN', description: 'true seulement après le « oui » de la personne'}}, ['nom', 'categorie', 'prix', 'stock']),
   outil('creer_marche', "Ajoute un marché au calendrier (« nouveau marché à Pont-d'Ain le 14 juin, 9h-17h, installation 7h30, place 15 euros »). Ne remplir que ce qui est dit.", {ville: TX, date: {type: 'STRING', description: 'AAAA-MM-JJ'}, date_fin: {type: 'STRING', description: 'AAAA-MM-JJ, si plusieurs jours'}, horaires: {type: 'STRING', description: 'ex. 9H00 - 17H00'}, installation: {type: 'STRING', description: 'ex. 7H30'}, prix_place: NB, type: {type: 'STRING', enum: ['exterieur', 'interieur']}, paiement: TX}, ['ville', 'date']),
   outil('terminer', "Coupe la conversation et le micro. Quand la personne dit « Jarvis, termine », « terminer », « Jarvis stop » ou « c'est fini Jarvis »."),
   outil('ouvrir_commande', "Ouvre et affiche à l'écran un bon de commande client, retrouvé par le nom du client ou du produit (« ouvre la commande Véro », « montre-moi la commande du Pikachu »). Ne change rien.", {commande: {type: 'STRING', description: 'nom du client ou du produit (ou numéro si Pat le donne)'}}, ['commande']),
@@ -28971,6 +29012,7 @@ Règles :
 - Caisse, inventaire et réassort : tu ne peux ni enregistrer ni encaisser. Rappelle si besoin d'appuyer sur le bouton à l'écran. Ne dis jamais que c'est enregistré. Seul le planning d'impression est enregistré directement.
 - Commandes clients (bons de commande) : « nouvelle commande… » : creer_commande, puis demande en une seule question ce qui manque (date, lieu, prix). Les boutiques partenaires sont ${cmdPartenaires().join(', ')} : pour elles, type partenaire sans demander. Plateaux de production dictés : ajouter_plateaux_commande (couleur et durée de chaque plateau, ne jamais les inventer). « Plateau blanc OK, doré en cours » : etat_plateaux_commande ; quand tous sont OK, la commande passe seule en montage, dis-le. « Ouvre la commande Véro », « montre-moi la commande du Pikachu » : ouvrir_commande. Pat ne retient pas les numéros : désigne toujours une commande par son produit et son client, jamais par son numéro. « Qu'est-ce qu'il me reste à imprimer pour mes commandes ? », « qu'est-ce que je livre cette semaine ? » : lire_commandes. Ne lis jamais le prix d'une commande. Le bon de commande n'encaisse rien.
 - Si on te demande ce que tu sais faire : la caisse (ventes, ventes rapides, article libre, prix modifié ou offert, paiement, ticket en attente), l'inventaire et le réassort, le planning d'impression (ajouter, corriger, annuler, lire), le stock d'un produit et les stocks bas, afficher la page Stock triée par catégorie, l'agenda du jour (récap, tâches à noter ou cocher), créer un marché, ouvrir et faire défiler les pages, les bons de commande clients et le suivi de leurs plateaux. Tu ne lis pas les mails.
+- Nouveau produit au catalogue (« crée un produit », « nouveau produit », « ajoute au catalogue ») : demande ce qui manque, une question à la fois et dans cet ordre : la catégorie, le nom, le prix, puis le stock. N'invente rien. Ensuite creer_produit (jamais article_libre, qui sert seulement à la caisse) : il affiche le produit, demande « je l'enregistre ? », et seulement après « oui » rappelle creer_produit avec confirme à true. Pour compter ou vendre ce produit ensuite, utilise le produit_id renvoyé, avec nom_confirme et choix_confirme à true.
 - « Jarvis, termine », « terminer », « Jarvis stop » : appelle terminer, puis dis seulement « à bientôt ».
 - Ignore les bruits et les conversations qui ne te sont pas adressés.
 Aujourd'hui : ${todayISO()}, ${new Date().toLocaleDateString('fr-FR', {weekday: 'long'})}.
