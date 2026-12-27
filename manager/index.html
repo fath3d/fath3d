@@ -690,6 +690,7 @@ if ('serviceWorker' in navigator) {
 .tl-tuile.pris{outline:3px dashed var(--text);outline-offset:2px}
 .tl-menu:has(.tl-aide) .tl-tuile{border-style:dashed}
 .tl-titre{font-size:12px;color:var(--accent);font-weight:700;margin-top:4px}
+.tl-haut{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid var(--accent)}
 .tl-pages{display:flex;flex-direction:column;gap:5px}
 .tl-page{display:flex;align-items:center;gap:6px;border:1px solid var(--text);border-radius:9px;padding:8px 8px 8px 10px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer}
 .tl-page .tl-nom{flex:1;min-width:0;text-align:center}
@@ -963,7 +964,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.79 ✅ (devis : double-clic pour modifier, tailles en cm)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.80 ✅ (menu : pages de la tuile en haut)</div>
     </div>
   </nav>
 
@@ -1820,11 +1821,15 @@ function navToucherTuile(id, mobile){
   const t = navTuiles().find(x => x.id === id); if(!t) return;
   if(t.page){ if(mobile) navigateMobile(t.page); else navigate(t.page); return; }
   _navTuile = id; buildNav();
-  // Les pages de la tuile sont sous la grille : on les amène à l'écran
-  const titre = document.querySelector((mobile ? '#mobile-nav' : '#nav-list') + ' .tl-titre');
-  if(titre) titre.scrollIntoView({block: 'nearest'});
-  const der = document.querySelector((mobile ? '#mobile-nav' : '#nav-list') + ' .tl-pages > :last-child');
-  if(der && titre){ const z = der.getBoundingClientRect(), t = titre.getBoundingClientRect(), h = mobile ? innerHeight : (document.getElementById('nav-list').getBoundingClientRect().bottom); if(z.bottom > h) titre.scrollIntoView({block: 'start'}); }
+  // Les pages de la tuile sont en haut du menu, au-dessus des tuiles : on remonte le menu tout en haut
+  navRemonter(mobile);
+}
+function navRemonter(mobile){
+  let el = document.querySelector((mobile ? '#mobile-nav' : '#nav-list') + ' .tl-menu');
+  for(; el && el !== document.documentElement; el = el.parentElement){
+    const o = getComputedStyle(el).overflowY;
+    if((o === 'auto' || o === 'scroll') && el.scrollTop > 0) el.scrollTop = 0;
+  }
 }
 function navDeplacer(a, b){
   if(a === b) return;
@@ -1859,7 +1864,7 @@ function navMenuHTML(mobile){
   }
   return `<div class="tl-menu${mobile ? ' tl-mobile' : ''}">
     <button type="button" class="tl-ranger" onclick="navBasculerRanger()">${_navRanger ? 'Terminé' : 'Déplacer les tuiles'}</button>
-    ${aide}<div class="tl-grille">${grille}</div>${pages}</div>`;
+    ${aide}${pages ? `<div class="tl-haut">${pages}</div>` : ''}<div class="tl-grille">${grille}</div></div>`;
 }
 function buildNav() {
   // Tuile ouverte : celle de la page affichée, sauf si la tuile déjà ouverte contient cette page (ex. Favoris)
