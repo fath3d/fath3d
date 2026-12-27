@@ -964,7 +964,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.81 ✅ (chiffres retirés du code public)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.82 ✅ (livre d'achat et registre des charges 2025 corrigés)</div>
     </div>
   </nav>
 
@@ -22984,10 +22984,11 @@ function applyImport() {
    ============================================================ */
 // Les chiffres 2025 ne sont plus écrits dans le code (public) : ils sont chargés une fois depuis le fichier privé
 // « FATH3D-archives-2025.json » et gardés dans les données de l'utilisateur (db.archives2025), synchronisées comme le reste.
-function fathArch2025(){ const a = db && db.archives2025; return a && Array.isArray(a.charges) && a.bilan ? a : null; }
+function fathArch2025(){ const a = db && db.archives2025; return a && a.version >= 2 && Array.isArray(a.achats) && Array.isArray(a.registre) && a.bilan ? a : null; }
 function fathArchChargerHtml(titre){
   return fathArchiveHeader('📥', titre, 'Archives 2025 pas encore chargées sur ce compte')
     + '<div class="card"><div style="font-size:14px;line-height:1.6;margin-bottom:12px;">Les chiffres de 2025 sont dans ton fichier privé <b>FATH3D-archives-2025.json</b> (dossier « FATH 3D PAPIER / Compta 2025 »). Charge-le une seule fois : ils seront gardés dans tes données et synchronisés sur tes appareils.</div>'
+    + (db && db.archives2025 ? '<div style="font-size:13px;color:var(--danger);font-weight:800;margin-bottom:12px;">⚠️ C’est l’ancienne version (septembre) qui est chargée : charge le nouveau fichier, il la remplace.</div>' : '')
     + '<label class="btn btn-primary" style="cursor:pointer;display:inline-flex;align-items:center;gap:8px;">📥 Charger le fichier des archives 2025<input type="file" accept=".json,application/json" style="display:none" onchange="fathArchCharger(this)"></label></div>';
 }
 function fathArchCharger(inp){
@@ -22995,10 +22996,11 @@ function fathArchCharger(inp){
   const r = new FileReader();
   r.onload = () => {
     let o; try { o = JSON.parse(r.result); } catch(e) { showToast('Fichier illisible', false); return; }
-    const ok = o && o.type === 'fath3d-archives-2025' && Array.isArray(o.charges) && o.charges.length && o.charges.every(x => x && typeof x.d === 'string' && typeof x.m === 'number' && x.t)
-      && o.bilan && o.bilan.recPerso && o.bilan.recOff && o.bilan.ch;
+    const ligneOk = x => x && typeof x.d === 'string' && /^\d\d\/\d\d\/2025$/.test(x.d) && typeof x.m === 'number' && typeof x.n === 'string';
+    const ok = o && o.type === 'fath3d-archives-2025' && o.version >= 2 && Array.isArray(o.achats) && o.achats.length && o.achats.every(ligneOk)
+      && Array.isArray(o.registre) && o.registre.length && o.registre.every(ligneOk) && o.bilan && o.bilan.recPerso && o.bilan.recOff && o.bilan.ch;
     if(!ok){ showToast('Ce fichier n’est pas celui des archives 2025', false); return; }
-    db.archives2025 = {version: o.version || 1, charges: o.charges, bilan: o.bilan, chargeLe: new Date().toISOString()};
+    db.archives2025 = {version: o.version, achats: o.achats, registre: o.registre, bilan: o.bilan, chargeLe: new Date().toISOString()};
     saveData(); showToast('Archives 2025 chargées ✅', true); render(currentPage);
   };
   r.readAsText(f);
@@ -23038,47 +23040,102 @@ function fathArchiveHeader(icon,titre,sous){
     +'<div style="font-size:12px;color:var(--muted);margin-top:2px;">'+sous+'</div></div></div></div>';
 }
 
+// ---- Livre d'achat 2025 & Registre des charges 2025 (présentation des maquettes validées) ----
+const FA_MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const FA_GROUPES=['Achats (marchandises)','Matériel & entretien','Emplacements (marchés, boutiques)','Services','Cotisations URSSAF'];
+const FA_CSS=`
+.fa-feuille{max-width:1180px;margin:0 auto 24px;background:#fff!important;color:#1a1a1a!important;padding:28px 30px;border-radius:6px;box-shadow:0 4px 24px #0008;font-family:"Segoe UI",Arial,sans-serif}
+.fa-feuille *{color:inherit;text-shadow:none!important}
+.fa-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:3px solid #111;padding-bottom:12px}
+.fa-tete h1{margin:0;font-size:24px;letter-spacing:.5px;color:#111!important}.fa-tete h1 span{background:#ffe500!important;padding:0 6px}
+.fa-id{text-align:right;font-size:12.5px;color:#444!important;line-height:1.5}
+.fa-intro{font-size:12.5px;color:#555!important;margin:10px 0 16px}
+.fa-kpis{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.fa-k{flex:1;min-width:140px;border:1px solid #ddd;border-left:4px solid #ffe500;border-radius:6px;padding:8px 12px;font-size:12px;color:#555!important;background:#fff!important}
+.fa-k b{display:block;font-size:17px;color:#111!important;margin-top:2px}.fa-k.fa-total{background:#111!important;color:#bbb!important}.fa-k.fa-total b{color:#ffe500!important;font-size:21px}
+.fa-scroll{overflow-x:auto}
+.fa-feuille table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff!important}
+.fa-feuille th{text-align:left;background:#111!important;color:#fff!important;padding:7px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.fa-feuille td{padding:6px;border-bottom:1px solid #eee;vertical-align:top;background:#fff!important;color:#1a1a1a!important}
+.fa-feuille tbody tr:nth-child(even) td{background:#f4f4f4!important}
+.fa-feuille .n{text-align:right;white-space:nowrap}.fa-feuille .num{color:#999!important;width:24px}.fa-feuille .ref{font-size:10.5px;color:#666!important;overflow-wrap:anywhere;max-width:170px}
+.fa-feuille tr.fa-mois td{background:#fff7b8!important;font-weight:700;font-size:13px;border-top:2px solid #111;padding-top:8px}
+.fa-feuille tr.fa-st td{background:#f2f2f2!important;font-weight:700;text-align:right;font-size:12px}
+.fa-feuille .cat{font-size:10.5px;border:1px solid #ccc;border-radius:10px;padding:1px 7px;white-space:nowrap}
+.fa-feuille tfoot td{background:#111!important;color:#ffe500!important;font-weight:800;font-size:15px;padding:10px 6px}
+.fa-feuille h2{font-size:16px;margin:26px 0 6px;border-bottom:2px solid #111;padding-bottom:4px;color:#111!important}
+.fa-feuille .mini{font-size:10.5px;color:#777!important;font-weight:400;margin-top:2px}.fa-feuille .vide{color:#c00!important}.fa-feuille .part{font-size:11px;color:#555!important}
+.fa-pied{margin-top:22px;font-size:11px;color:#777!important;border-top:1px solid #ddd;padding-top:8px}
+`;
+function faE(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function faMoisDe(r){ return parseInt(String(r.d).slice(3,5),10)||0; }
+function faParMois(rows, cols, ligne, unite){
+  let h='', n=0;
+  for(let mi=1; mi<=12; mi++){
+    const l=rows.filter(r=>faMoisDe(r)===mi); if(!l.length) continue;
+    h+=`<tr class="fa-mois"><td colspan="${cols-1}">${FA_MOIS[mi-1]} 2025</td><td class="n">${l.length} ${unite}${l.length>1?'s':''}</td></tr>`;
+    l.forEach(r=>{ n++; h+=ligne(r,n); });
+    h+=`<tr class="fa-st"><td colspan="${cols-1}">Total ${FA_MOIS[mi-1].toLowerCase()}</td><td class="n">${fathEur(l.reduce((s,r)=>s+r.m,0))}</td></tr>`;
+  }
+  return h;
+}
+function faNote(r){ return r.note ? `<div class="mini">${faE(r.note)}</div>` : ''; }
+function faLivreHtml(A){
+  const L=A.achats, tot=L.reduce((s,r)=>s+r.m,0), pc={};
+  L.forEach(r=>{ pc[r.c]=(pc[r.c]||0)+r.m; });
+  const cats=Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="fa-k"><span>${faE(k)}</span><b>${fathEur(v)}</b></div>`).join('');
+  const corps=faParMois(L, 9, (r,n)=>`<tr><td class="num">${n}</td><td>${faE(r.d)}</td><td>${faE(r.f)}</td><td><b>${faE(r.n)}</b>${faNote(r)}</td><td><span class="cat">${faE(r.c)}</span></td><td class="ref">${faE(r.ref)}</td><td class="ref">${r.pdf?faE(r.pdf):'<span class="vide">—</span>'}</td><td>${faE(r.regl)}</td><td class="n">${fathEur(r.m)}</td></tr>`, 'achat');
+  return `<div class="fa-feuille"><div class="fa-tete"><h1><span>FATH 3D</span> — Livre d'achat 2025</h1><div class="fa-id">Registre des achats · micro-entreprise<br>Année civile 2025 · montants TTC (franchise de TVA)</div></div>
+<div class="fa-intro">Achats de marchandises, matières premières, fournitures et emballages destinés à la fabrication ou à la vente, classés par date de facture.</div>
+<div class="fa-kpis"><div class="fa-k fa-total"><span>Total des achats 2025</span><b>${fathEur(tot)}</b></div>${cats}<div class="fa-k"><span>Nombre d'achats</span><b>${L.length}</b></div></div>
+<div class="fa-scroll"><table><thead><tr><th>#</th><th>Date facture</th><th>Fournisseur</th><th>Nature de l'achat</th><th>Type</th><th>N° facture / pièce</th><th>Justificatif</th><th>Règlement</th><th class="n">Montant TTC</th></tr></thead>
+<tbody>${corps}</tbody><tfoot><tr><td colspan="8">TOTAL LIVRE D'ACHAT 2025</td><td class="n">${fathEur(tot)}</td></tr></tfoot></table></div>
+<div class="fa-pied">FATH 3D · document à conserver 10 ans avec les factures</div></div>`;
+}
+function faRegistreHtml(A){
+  const L=A.registre, tot=L.reduce((s,r)=>s+r.m,0), pc={};
+  L.forEach(r=>{ Object.entries(r.split||{[r.c]:r.m}).forEach(([k,v])=>{ pc[k]=(pc[k]||0)+v; }); });
+  const pg={}; L.forEach(r=>{ pg[r.g]=(pg[r.g]||0)+r.m; });
+  const sansPdf=L.filter(r=>!r.pdf), totSans=sansPdf.reduce((s,r)=>s+r.m,0);
+  const grp=FA_GROUPES.filter(g=>pg[g]).map(g=>`<div class="fa-k"><span>${faE(g)}</span><b>${fathEur(pg[g])}</b></div>`).join('');
+  const corps=faParMois(L, 10, (r,n)=>{
+    const la = r.la==null ? '' : (Math.abs(r.la-r.m)<0.005 ? '✓' : `<span class="part">${fathEur(r.la)}</span>`);
+    return `<tr><td class="num">${n}</td><td>${faE(r.d)}</td><td>${faE(r.f)}</td><td><b>${faE(r.n)}</b>${faNote(r)}</td><td><span class="cat">${faE(r.c)}</span></td><td class="ref">${faE(r.ref)}</td><td class="ref">${r.pdf?faE(r.pdf):'<span class="vide">—</span>'}</td><td>${faE(r.regl)}</td><td class="n">${la}</td><td class="n">${fathEur(r.m)}</td></tr>`;
+  }, 'ligne');
+  const recap=Object.entries(pc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${faE(k)}</td><td class="n">${fathEur(v)}</td></tr>`).join('');
+  return `<div class="fa-feuille"><div class="fa-tete"><h1><span>FATH 3D</span> — Registre des charges 2025</h1><div class="fa-id">Toutes les dépenses de l'entreprise · micro-entreprise<br>Année civile 2025 · montants TTC (franchise de TVA)</div></div>
+<div class="fa-intro">Toutes les dépenses professionnelles de 2025 : achats de marchandises (repris du livre d'achat, colonne ✓), matériel et entretien, emplacements, services et cotisations URSSAF.</div>
+<div class="fa-kpis"><div class="fa-k fa-total"><span>Total des charges 2025</span><b>${fathEur(tot)}</b></div>${grp}<div class="fa-k"><span>Nombre de lignes</span><b>${L.length}</b></div><div class="fa-k"><span>Sans justificatif</span><b>${sansPdf.length} · ${fathEur(totSans)}</b></div></div>
+<div class="fa-scroll"><table><thead><tr><th>#</th><th>Date</th><th>Fournisseur</th><th>Désignation</th><th>Catégorie</th><th>N° facture / pièce</th><th>Justificatif</th><th>Règlement</th><th class="n">Livre d'achat</th><th class="n">Montant TTC</th></tr></thead>
+<tbody>${corps}</tbody><tfoot><tr><td colspan="9">TOTAL DES CHARGES 2025</td><td class="n">${fathEur(tot)}</td></tr></tfoot></table></div>
+<h2>Récapitulatif par catégorie</h2><div class="fa-scroll"><table><thead><tr><th>Catégorie</th><th class="n">Montant TTC</th></tr></thead><tbody>${recap}</tbody><tfoot><tr><td>TOTAL</td><td class="n">${fathEur(tot)}</td></tr></tfoot></table></div>
+<div class="fa-pied">FATH 3D · document à conserver 10 ans avec les factures</div></div>`;
+}
+function faExportPdf(page){
+  const A=fathArch2025(); if(!A) return;
+  const livre = page==='achats2025';
+  const titre = livre ? "FATH 3D — Livre d'achat 2025" : 'FATH 3D — Registre des charges 2025';
+  const w=window.open('','_blank'); if(!w){ showToast('Autorise les fenêtres pour exporter', false); return; }
+  w.document.open();
+  w.document.write(pdfLisible(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${titre}</title><style>${FA_CSS}
+html,body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.fa-feuille{box-shadow:none;max-width:none;margin:0;padding:0;border-radius:0}.fa-scroll{overflow:visible}
+.fa-feuille tr.fa-mois{break-after:avoid;page-break-after:avoid}.fa-feuille tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}</style></head><body>${livre?faLivreHtml(A):faRegistreHtml(A)}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`));
+  w.document.close();
+}
+function faBoutonPdf(actions, page){
+  actions.innerHTML=`<button class="btn btn-primary" onclick="faExportPdf('${page}')">📄 Exporter en PDF</button>`;
+}
 function renderCharges2025(el, actions, annee){
   actions.innerHTML='';
   const A=fathArch2025(); if(!A){ el.innerHTML=fathArchChargerHtml('Charges '+annee); return; }
-  const rows=A.charges;
-  const counted=rows.filter(r=>r.t==='bien'||r.t==='service'||r.t==='cotisation');
-  const total=counted.reduce((s,r)=>s+r.m,0);
-  const biens=rows.filter(r=>r.t==='bien').reduce((s,r)=>s+r.m,0);
-  const urssaf=rows.filter(r=>r.t==='cotisation').reduce((s,r)=>s+r.m,0);
-  const perso=rows.filter(r=>r.t==='verif').reduce((s,r)=>s+r.m,0);
-  const q=[0,0,0,0]; counted.forEach(r=>{const mo=parseInt(r.d.slice(3,5));q[Math.floor((mo-1)/3)]+=r.m;});
-  el.innerHTML =
-    fathArchiveHeader('💰',"Charges "+annee,"Registre des charges — toutes les dépenses pro (achats + domiciliation, assurance, emplacements, URSSAF)")
-    +'<div class="grid-4" style="margin-bottom:16px;">'
-    +'<div class="stat" style="border-left:3px solid var(--accent);"><div class="stat-label">Charges totales</div><div class="stat-value">'+fathEur(total)+'</div><div class="stat-sub">'+counted.length+' lignes</div></div>'
-    +'<div class="stat" style="border-left:3px solid #4aa3ff;"><div class="stat-label">Livre d\'achat (biens)</div><div class="stat-value" style="color:#4aa3ff;">'+fathEur(biens)+'</div><div class="stat-sub">achats de biens</div></div>'
-    +'<div class="stat" style="border-left:3px solid var(--success);"><div class="stat-label">Cotisations URSSAF</div><div class="stat-value" style="color:var(--success);">'+fathEur(urssaf)+'</div><div class="stat-sub">cotisations sociales</div></div>'
-    +'<div class="stat" style="border-left:3px solid var(--danger);"><div class="stat-label">Perso exclu</div><div class="stat-value" style="color:var(--danger);">'+fathEur(perso)+'</div><div class="stat-sub">non compté</div></div>'
-    +'</div>'
-    +'<div class="card" style="margin-bottom:16px;"><div class="card-title">Répartition par catégorie</div>'+fathCatBars(counted)+'</div>'
-    +'<div class="card" style="margin-bottom:16px;"><div class="card-title">Récap trimestriel '+annee+'</div><div class="grid-4">'
-    +q.map((v,i)=>'<div class="stat" style="border-left:3px solid var(--accent);"><div class="stat-label">T'+(i+1)+' '+annee+'</div><div class="stat-value">'+fathEur(v)+'</div></div>').join('')
-    +'</div></div>'
-    +'<div class="card"><div class="card-title">Détail des charges '+annee+' ('+counted.length+' lignes)</div>'+fathTable(counted)+'</div>';
+  faBoutonPdf(actions,'charges2025');
+  el.innerHTML=`<style>${FA_CSS}</style>`+faRegistreHtml(A);
 }
-
 function renderAchats2025(el, actions, annee){
   actions.innerHTML='';
   const A=fathArch2025(); if(!A){ el.innerHTML=fathArchChargerHtml("Livre d'achat "+annee); return; }
-  const biens=A.charges.filter(r=>r.t==='bien');
-  const total=biens.reduce((s,r)=>s+r.m,0);
-  const m={}; biens.forEach(r=>{m[r.c]=(m[r.c]||0)+r.m;});
-  const topCat=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];
-  el.innerHTML =
-    fathArchiveHeader('🧾',"Livre d'achat "+annee,"Registre des achats — achats de biens liés à l'activité (filament, imprimante, quincaillerie…)")
-    +'<div class="grid-3" style="margin-bottom:16px;">'
-    +'<div class="stat" style="border-left:3px solid var(--accent);"><div class="stat-label">Total achats '+annee+'</div><div class="stat-value">'+fathEur(total)+'</div><div class="stat-sub">'+biens.length+' factures/lignes</div></div>'
-    +'<div class="stat" style="border-left:3px solid #4aa3ff;"><div class="stat-label">Poste principal</div><div class="stat-value" style="color:'+fathCol(topCat[0])+';font-size:20px;">'+topCat[0]+'</div><div class="stat-sub">'+fathEur(topCat[1])+'</div></div>'
-    +'<div class="stat" style="border-left:3px solid var(--success);"><div class="stat-label">Nb catégories</div><div class="stat-value" style="color:var(--success);">'+Object.keys(m).length+'</div><div class="stat-sub">postes d\'achat</div></div>'
-    +'</div>'
-    +'<div class="card" style="margin-bottom:16px;"><div class="card-title">Répartition par catégorie</div>'+fathCatBars(biens)+'</div>'
-    +'<div class="card"><div class="card-title">Détail du livre d\'achat '+annee+' ('+biens.length+' lignes)</div>'+fathTable(biens)+'</div>';
+  faBoutonPdf(actions,'achats2025');
+  el.innerHTML=`<style>${FA_CSS}</style>`+faLivreHtml(A);
 }
 </script>
 
@@ -23174,6 +23231,7 @@ function renderMesStats(el,actions){ actions.innerHTML='';
 <script>
 /* ==== FATH 3D — Export PDF/impression des pages Archives (ajout Claude) ==== */
 function fathExportCurrent(){
+  if(typeof currentPage!=='undefined' && (currentPage==='achats2025' || currentPage==='charges2025') && fathArch2025()){ faExportPdf(currentPage); return; }
   if(typeof currentPage!=='undefined' && /^recettes(20\d\d)$/.test(currentPage)){ exportRecettesAnneePDF(currentPage.slice(8)); return; }
   var c=document.getElementById('content'); if(!c) return;
   var titleEl=document.getElementById('page-title');
@@ -23209,7 +23267,7 @@ function fathExportCurrent(){
 
 /* Ajoute un bouton "Exporter PDF" en haut de chaque page Archives, sans toucher aux pages existantes */
 (function(){
-  var ARCH=['recettes2025','marches2025','urssaf2025','achats2025','charges2025','bilan2025','messtats'];
+  var ARCH=['recettes2025','marches2025','urssaf2025','bilan2025','messtats'];
   if(typeof window.navigate!=='function') return;
   var _orig=window.navigate;
   window.navigate=function(page,skip){
