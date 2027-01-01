@@ -971,7 +971,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.87 ✅ (tuile Archives 2026)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.88 ✅ (corbeille Ventes 2026 : ligne AUTO supprimée pour de bon)</div>
     </div>
   </nav>
 
@@ -3951,7 +3951,10 @@ function v26Del(i) {
   const r = (window._v26||[])[i]; if(!r) return;
   const k = r.src.k;
   if(k==='caisse') { showToast('Cette ligne regroupe les tickets de la Caisse Marché : supprime-les depuis la caisse', false); return; }
-  if(!confirm('Supprimer cette vente ?\n\n' + r.date + ' · ' + r.lieu + ' · ' + r.tot.toFixed(2) + ' €\n\nCette suppression est définitive.')) return;
+  const sAuto = k==='sale' ? (db.sales||[]).find(x=>x.id===r.src.id && x.autoBoutiqueRecap) : null;
+  if(!confirm((sAuto ? 'Supprimer cette ligne AUTO et arrêter sa synchronisation ?\n(les ventes du Récap Boutiques ne sont pas touchées)' : 'Supprimer cette vente ?') + '\n\n' + r.date + ' · ' + r.lieu + ' · ' + r.tot.toFixed(2) + ' €\n\nCette suppression est définitive.')) return;
+  // Ligne AUTO du Récap Boutiques : on note sa clé, sinon la synchro la recrée aussitôt
+  if(sAuto && sAuto.boutiqueRecapKey){ if(!Array.isArray(db.recapProtectedKeys)) db.recapProtectedKeys = []; if(!db.recapProtectedKeys.includes(sAuto.boutiqueRecapKey)) db.recapProtectedKeys.push(sAuto.boutiqueRecapKey); }
   if(k==='vm') db.ventesMarche = (db.ventesMarche||[]).filter(x=>x.id!==r.src.id);
   else if(k==='sale') db.sales = (db.sales||[]).filter(x=>x.id!==r.src.id);
   else if(k==='ligne') db.ventesLigne = (db.ventesLigne||[]).filter(x=>x.id!==r.src.id);
