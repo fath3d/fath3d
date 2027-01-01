@@ -971,7 +971,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.85 ✅ (tuiles : glisser à la souris plus fiable)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.86 ✅ (impression faite → stock ; 🖨️ va dans la liste)</div>
     </div>
   </nav>
 
@@ -8735,7 +8735,7 @@ function renderStocks(el, actions) {
                   <button class="btn btn-secondary btn-sm" onclick="openAdjustStockMM(${p.id})" title="Ajuster">✏️</button>
                   <button class="btn btn-primary btn-sm" onclick="openReassortOne(${p.id})" title="Réassort → Marché">→🏪</button>
                   <button class="btn btn-secondary btn-sm" onclick="openRetourOne(${p.id})" title="Retour → Maison" style="border-color:#27ae60;color:#27ae60;">🏠</button>
-                  <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter au Planning du Jour" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
+                  <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter à la Liste d'impression" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
                 </td>
               </tr>`;
             }).join('')}
@@ -8766,7 +8766,7 @@ function stockRowUniqueHTML(p) {
     <td style="text-align:center;color:var(--muted);">${btq}</td>
     <td style="display:flex;gap:4px;" onclick="event.stopPropagation()">
       <button class="btn btn-secondary btn-sm" onclick="openAdjustStockMM(${p.id})" title="Saisir la quantité">✏️</button>
-      <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter au Planning du Jour" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
+      <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter à la Liste d'impression" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
     </td>
   </tr>`;
 }
@@ -8807,7 +8807,7 @@ function updateStocksTable() {
         <button class="btn btn-secondary btn-sm" onclick="openAdjustStockMM(${p.id})" title="Ajuster">✏️</button>
         <button class="btn btn-primary btn-sm" onclick="openReassortOne(${p.id})" title="Réassort → Marché">→🏪</button>
         <button class="btn btn-secondary btn-sm" onclick="openRetourOne(${p.id})" title="Retour → Maison" style="border-color:#27ae60;color:#27ae60;">🏠</button>
-        <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter au Planning du Jour" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
+        <button class="btn btn-secondary btn-sm" onclick="addStockToPlanning(${p.id})" title="Ajouter à la Liste d'impression" style="border-color:#9b59b6;color:#9b59b6;">🖨️${fathTplFor(p)?'⭐':''}</button>
       </td>
     </tr>`;
   }).join('');
@@ -8959,16 +8959,20 @@ function openJaiImprime(prefillId, origin) {
   setTimeout(()=>{const s=document.getElementById('jaiimp-search');if(s)s.value=jaiImpSearch;},60);
 }
 
-function openJaiImprimeQty(productId) {
+function openJaiImprimeQty(productId, opts) {
   const p = db.products.find(x=>x.id===productId);
   if(!p) return;
+  opts = opts || {};
+  if(!opts.qty && jaiImpOrigin==='planning') jaiImpOrigin='stocks';   // ouverte autrement que par « Fait » du planning
+  const duPlanning = jaiImpOrigin==='planning';
   const nb = jaiImpCount(productId);
   openModal(`
     <div class="modal-title">🖨️ ${p.emoji||'📦'} ${p.name}</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">${p.categorie||'—'} · ${p.price}€${nb?` · déjà imprimé <b style="color:#7c5cff;">${nb} fois</b>`:''}</div>
+    ${duPlanning?`<div style="font-size:13px;font-weight:700;color:var(--success);margin:-6px 0 12px;">✅ Impression terminée : combien rentrent en stock ?</div>`:''}
 
     <div class="form-group">
-      <label class="form-label">Combien d'exemplaires imprimés ?</label>
+      <label class="form-label">${duPlanning?'Combien rentrent en stock ?':"Combien d'exemplaires imprimés ?"}</label>
       <input type="number" inputmode="numeric" class="form-input" id="jaiimp-qty" value="1" min="1" style="font-size:24px;font-weight:800;text-align:center;" oninput="jaiImpFromQty()">
     </div>
 
@@ -8985,11 +8989,13 @@ function openJaiImprimeQty(productId) {
     <div id="jaiimp-check" style="${stockUnique()?'display:none;':''}text-align:center;font-size:13px;font-weight:700;color:var(--success);margin:4px 0 14px;">✓ 0 + 1 = 1</div>
 
     <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="openJaiImprime()">← Retour</button>
-      <button class="btn btn-primary" id="jaiimp-ok" onclick="doJaiImprime(${productId})">Valider la réimpression</button>
+      ${duPlanning?`<button class="btn btn-secondary" onclick="jaiImpPasMaintenant()">Pas maintenant</button>`:`<button class="btn btn-secondary" onclick="openJaiImprime()">← Retour</button>`}
+      <button class="btn btn-primary" id="jaiimp-ok" onclick="doJaiImprime(${productId})">${duPlanning?'Rentrer au stock':'Valider la réimpression'}</button>
     </div>
   `);
+  if(opts.qty){ const q=document.getElementById('jaiimp-qty'); if(q){ q.value=Math.max(1, parseInt(opts.qty)||1); jaiImpFromQty(); } }
 }
+function jaiImpPasMaintenant(){ closeModal(); jaiImpOrigin='stocks'; showToast("Stock inchangé : tu pourras le faire depuis le Stock (🖨️ J'ai imprimé)", true); }
 
 function jaiImpFromQty(){
   if(stockUnique()){ const t=Math.max(0, parseInt(document.getElementById('jaiimp-qty').value)||0); document.getElementById('jaiimp-maison').value=t; document.getElementById('jaiimp-marche').value=0; jaiImpCheck(); return; } // change le total : on garde Maison, le reste va au Marché (défaut Marché)
@@ -9045,9 +9051,14 @@ function doJaiImprime(productId){
     productId: p.id, name: p.name, emoji: p.emoji||'📦', categorie: p.categorie||'',
     qty: tot, maison: ma, marche: mr
   });
+  if(jaiImpOrigin==='planning'){
+    // les plateaux terminés de ce produit sont notés « rentrés au stock » : pas de double entrée si on décoche/recoche
+    Object.keys(db.planningJour||{}).forEach(d=>((db.planningJour[d]||{}).impressions||[]).forEach(i=>{ if(i.productId===p.id && i.done && !i.stockRentre) i.stockRentre=tot; }));
+  }
   saveData(); closeModal();
   showToast(stockUnique()?`🖨️ ${p.name} : +${tot} au stock`:`🖨️ ${p.name} : +${tot} imprimés (🏠${ma} · 🏪${mr})`, true);
-  if(jaiImpOrigin==='products') renderProducts(document.getElementById('content'), document.getElementById('topbar-actions'));
+  if(jaiImpOrigin==='planning'){ jaiImpOrigin='stocks'; if(currentPage==='planningJour') render('planningJour'); }
+  else if(jaiImpOrigin==='products') renderProducts(document.getElementById('content'), document.getElementById('topbar-actions'));
   else renderStocks(document.getElementById('content'), document.getElementById('topbar-actions'));
 }
 
@@ -9535,6 +9546,18 @@ function pjToggleDone(date,printer,idx){
     db.plansImpression[imp.productId].plateaux[imp.planPlateau].done=imp.done;
   }
   saveData(); render('planningJour');
+  if(imp.done) pjDemanderStock(imp);
+}
+// Quand un plateau passe à « Fait » : si c'est le dernier plateau de ce produit encore à imprimer,
+// on demande combien rentrent en stock (fenêtre « J'ai imprimé »). Rien n'est ajouté sans validation.
+function pjDemanderStock(imp){
+  const pid=imp.productId; if(pid==null) return;
+  const p=(db.products||[]).find(x=>x.id===pid); if(!p) return;   // projet libre : pas de stock
+  if(imp.stockRentre){ showToast(`${p.name} : déjà rentré au stock (+${imp.stockRentre})`, true); return; }
+  let reste=0; Object.keys(db.planningJour||{}).forEach(d=>((db.planningJour[d]||{}).impressions||[]).forEach(i=>{ if(i!==imp && i.productId===pid && !i.done) reste++; }));
+  if(reste){ showToast(`${p.name} : encore ${reste} plateau${reste>1?'x':''} à imprimer, le stock sera demandé au dernier`, true); return; }
+  jaiImpOrigin='planning';
+  openJaiImprimeQty(pid, {qty: imp.qty||1});
 }
 // ===================== 🖨️ FILE D'IMPRESSION (cascade + reprise + débordement) =====================
 function pjEpoch(dateISO, hm){
@@ -19209,6 +19232,10 @@ function fath_buildStockJob(p) {
 
 // Clic 🖨️ dans le Stock → petite fenêtre : Liste d'impression (défaut) ou une imprimante
 function addStockToPlanning(productId) {
+  // Règle de Pat : l'icône 🖨️ met directement dans la Liste d'impression ; les imprimantes se répartissent dans le Planning du jour
+  return stockSendToQueue(productId);
+}
+function addStockToPlanningChoix(productId) {
   const p = db.products.find(x => x.id === productId);
   if (!p) return;
   const hasTpl = !!fathTplFor(p);
