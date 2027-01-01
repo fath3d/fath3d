@@ -971,7 +971,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.86 ✅ (impression faite → stock ; 🖨️ va dans la liste)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.87 ✅ (tuile Archives 2026)</div>
     </div>
   </nav>
 
@@ -1599,7 +1599,7 @@ const pageTitles = {
   devis: 'Devis',
   inventaire: 'Inventaire',
   inventaireVocal: 'Inventaire Vocal',
-  ventes2026: 'Ventes 2026', recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
+  ventes2026: 'Ventes 2026', recettes2026: 'Livre Recettes 2026', urssaf2026: 'URSSAF 2026', boutiques2026: 'Récap Boutiques 2026', recettes2025: 'Livre Recettes 2025', marches2025: 'Ventes 2025', urssaf2025: 'URSSAF 2025', achats2025: "Livre d'achat 2025", charges2025: 'Charges 2025', bilan2025: 'Bilan 2025', messtats: 'Mes stats'
 };
 
 // Nav items config (draggable order stored in localStorage)
@@ -1623,7 +1623,10 @@ const DEFAULT_NAV = [
   {page:'ventesMarche', icon:'🏪', label:'Ventes Marché',       section:'Finances'},
   {page:'sales',        icon:'🏬', label:'Ventes Boutiques',    section:'Finances'},
   {page:'ventesLigne',  icon:'🛍️', label:'Ventes en Ligne',    section:'Finances'},
-  {page:'ventes2026',   icon:'🧾', label:'Ventes 2026',         section:'Finances'},
+  {page:'recettes2026', icon:'📒', label:'Livre Recettes 2026', section:'Archives 2026'},
+  {page:'urssaf2026',   icon:'🏛️', label:'URSSAF 2026',         section:'Archives 2026'},
+  {page:'ventes2026',   icon:'🧾', label:'Ventes 2026 (tickets de caisse)', section:'Archives 2026'},
+  {page:'boutiques2026', icon:'📊', label:'Récap Boutiques 2026', section:'Archives 2026'},
   {page:'depenses',     icon:'💸', label:'Dépenses',            section:'Finances'},
   {page:'marches',      icon:'🏪', label:'Marchés',             section:'Planning'},
   {page:'planningJour', icon:'📅', label:'Planning Jour',       section:'Planning'},
@@ -1719,6 +1722,7 @@ const NAV_TUILES = [
   {id:'Réseaux', nom:'Réseaux', ic:'speakerphone'},
   {id:'Stats', nom:'Stats', ic:'chart-bar'},
   {id:'Outils', nom:'Outils', ic:'tool'},
+  {id:'Archives 2026', nom:'Archives 2026', ic:'archive'},
   {id:'Archives 2025', nom:'Archives 2025', ic:'archive'}
 ];
 const NAV_DIRECTES = new Set(NAV_TUILES.filter(t => t.page).map(t => t.page));
@@ -2035,6 +2039,14 @@ function pageEnPanne(page, err){
     <div style="font-size:11px;color:var(--muted);margin-top:14px;font-family:monospace;overflow-wrap:anywhere;">${e(msg)}</div>
   </div>`;
 }
+// Petit bandeau en haut d'une page d'archives : on sait tout de suite qu'on regarde une année passée
+function archiveBandeau(el, annee){
+  if(!el) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'margin-bottom:12px;padding:8px 12px;border-radius:10px;border:1px solid var(--accent);background:rgba(255,229,0,.08);font-size:13px;font-weight:700;';
+  d.textContent = '🗄️ Archives ' + annee + ' : tes chiffres ' + annee + ', rien n’est supprimé.';
+  el.prepend(d);
+}
 function renderBase(page) {
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
@@ -2058,13 +2070,20 @@ function renderBase(page) {
     case 'ventesLigne': renderVentesLigne(content, actions); break;
     case 'recettes': renderRecettes(content, actions); break;
     case 'depenses': renderDepenses(content, actions); break;
-    case 'urssaf': renderURSSAF(content, actions); break;
+    case 'urssaf': window._urssafAnnee = null; renderURSSAF(content, actions); break;
+    case 'urssaf2026': window._urssafAnnee = 2026; renderURSSAF(content, actions); break;
     case 'marches': renderMarches(content, actions); break;
     case 'planningJour': renderPlanningJour(content, actions); break;
     case 'commandes': renderCommandes(content, actions); break;
     case 'devis': renderDevis(content, actions); break;
     case 'checklistMarche': renderChecklistMarche(content, actions); break;
-    case 'boutiques': renderBoutiques(content, actions); break;
+    case 'boutiques':
+      // une action faite dans « Récap Boutiques 2026 » réaffiche 2026 ; la page normale montre l'année en cours
+      if(currentPage === 'boutiques2026'){ window.managerRecapYear = 2026; renderBoutiques(content, actions); archiveBandeau(content, 2026); }
+      else { window.managerRecapYear = null; renderBoutiques(content, actions); }
+      break;
+    case 'boutiques2026': window.managerRecapYear = 2026; renderBoutiques(content, actions); archiveBandeau(content, 2026); break;
+    case 'recettes2026': renderRecettesAnnee(content, actions, '2026'); break;
     case 'trophees': renderTrophees(content, actions); break;
     case 'comm': renderComm(content, actions); break;
     case 'notes': renderNotes(content, actions); break;
@@ -2204,11 +2223,11 @@ function renderDashboard(el, actions) {
 
     <div class="grid-4" style="margin-bottom:16px;">
       <div class="stat stat-accent">
-        <div class="stat-label">CA 2026</div>
+        <div class="stat-label">CA ${new Date().getFullYear()}</div>
         <div class="stat-value">${show ? fmtEur(totalCA) : mask}</div>
         <div class="stat-sub" style="display:flex;flex-direction:column;gap:2px;">
           <span>toutes sources</span>
-          ${ca2025ref>0?`<span style="color:#555;font-size:11px;">2025 : ${show?fmtEur(ca2025ref, 0):mask}</span>`:''}
+          ${(() => { const an = new Date().getFullYear() - 1; const ref = an === 2025 ? ca2025ref : managerComputeTotalCA(d => String(d||'').startsWith(String(an))).total; return ref > 0 ? `<span style="color:#555;font-size:11px;">${an} : ${show?fmtEur(ref, 0):mask}</span>` : ''; })()}
         </div>
       </div>
       <div class="stat stat-green">
@@ -3819,7 +3838,7 @@ function renderVentes2026(el, actions) {
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
         <div style="font-size:40px;">🧾</div>
         <div style="flex:1;min-width:200px;">
-          <div style="font-size:12px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:1px;">ANNÉE EN COURS</div>
+          <div style="font-size:12px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:1px;">${new Date().getFullYear() > 2026 ? '🗄️ ARCHIVE 2026' : 'ANNÉE EN COURS'}</div>
           <div style="font-size:22px;font-weight:900;color:var(--text);">Ventes ${annee}</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px;">Toutes les ventes de l'année, par type — ✏️ pour corriger une ligne, 📊 / 📄 pour exporter</div>
         </div>
@@ -13391,10 +13410,11 @@ function deleteDepense(id) {
 function renderURSSAF(el, actions) {
   actions.innerHTML = `<button class="btn btn-secondary btn-sm" onclick="exportURSSAFPDF()">📄 Export PDF</button>`;
   const taux = 12.3;
-  const YR = new Date().getFullYear();
+  const AN_COURANT = new Date().getFullYear();
+  const YR = window._urssafAnnee || AN_COURANT;   // Archives : l'année de l'archive
 
   // CA URSSAF = Ventes Boutiques + Recettes Manuelles (pas ventesLigne)
-  const currentYear = new Date().getFullYear().toString();
+  const currentYear = String(YR);
   const totalCA = [
     ...db.sales.filter(v=>(v.date||'').startsWith(currentYear)),
     ...(db.recettesManuelles||[]).filter(v=>(v.date||'').startsWith(currentYear)),
@@ -13423,7 +13443,17 @@ function renderURSSAF(el, actions) {
     {label:'Nov–Déc '+YR, months:[11,12], echeance:(YR+1)+'-02-28'},
   ];
 
-  el.innerHTML = `${urssafAlertesHTML()}
+  // Page de l'année en cours : rappel s'il reste des mois 2026 à déclarer (ils sont dans Archives 2026)
+  const resteArchive = (() => {
+    if(window._urssafAnnee || AN_COURANT - 1 !== 2026) return '';
+    const D = db.urssafDeclarations || {};
+    const mois = []; for(let i = 1; i <= 12; i++){ const ym = '2026-' + String(i).padStart(2, '0'); if(!D[ym] && urssafLignesMois(ym).reduce((a, l) => a + (Number(l.total)||0), 0) > 0) mois.push(urssafMoisLabel(ym)); }
+    if(!mois.length) return '';
+    return `<div class="card" style="margin-bottom:14px;border:2px solid var(--accent);cursor:pointer;" onclick="navigate('urssaf2026')">
+      <div style="font-size:14px;font-weight:800;color:var(--accent);">📅 Encore à déclarer en 2026 : ${mois.join(', ')}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">Touche ici pour ouvrir URSSAF 2026 (tuile Archives 2026).</div></div>`;
+  })();
+  el.innerHTML = `${window._urssafAnnee ? `<div style="margin-bottom:12px;padding:8px 12px;border-radius:10px;border:1px solid var(--accent);background:rgba(255,229,0,.08);font-size:13px;font-weight:700;">🗄️ Archives ${YR} : tes chiffres URSSAF ${YR}, rien n’est supprimé.</div>` : ''}${resteArchive}${urssafAlertesHTML()}
     <div class="grid-2" style="margin-bottom:16px;">
       <div class="urssaf-rate" style="border-radius:12px;padding:20px;">
         <div style="font-size:12px;font-weight:700;opacity:.8;margin-bottom:8px;">TAUX APPLICABLE — Vente de marchandises</div>
@@ -13457,7 +13487,7 @@ function renderURSSAF(el, actions) {
                 const cotis = Math.round(ca * taux / 100);
                 const mNum = String(i+2).padStart(2,'0');
                 const echeance = i < 11 ? `${YR}-${mNum}-15` : `${YR+1}-01-15`;
-                const isCurrentMonth = (i+1) === new Date().getMonth()+1;
+                const isCurrentMonth = YR === AN_COURANT && (i+1) === new Date().getMonth()+1;
                 const cfp = ca > 0 ? Math.round(ca * 0.003) : 0;
                 const total = cotis + cfp;
                 return `<tr style="${isCurrentMonth?'background:rgba(255,229,0,.05)':''}">
@@ -13496,13 +13526,13 @@ function renderURSSAF(el, actions) {
 
     ${(() => {
       // Estimation projection fin d'année pour CFE + URSSAF
-      const yearStart = new Date(new Date().getFullYear(), 0, 1);
-      const todayD = new Date();
+      const yearStart = new Date(YR, 0, 1);
+      const todayD = YR < AN_COURANT ? new Date(YR, 11, 31, 12) : new Date();
       const joursEcoules = Math.max(1, Math.floor((todayD - yearStart) / (1000*60*60*24)) + 1);
 
       // CA total annuel (toutes sources, pas juste URSSAF)
       const datesCaisseSet = new Set((db.caisseHistory||[]).map(h => h.date));
-      const _anCA = String(new Date().getFullYear());
+      const _anCA = String(YR);
       const _dansAn = v => String(v.date||'').startsWith(_anCA);
       const caTotalAnnuel = (
         (db.sales||[]).filter(_dansAn).reduce((s,v)=>s+(Number(v.total)||0),0)
@@ -17104,7 +17134,7 @@ function logStockChange(productId, productName, field, before, after, reason) {
 // ===================== EXPORT URSSAF PDF =====================
 function exportURSSAFPDF() {
   const taux = 12.3;
-  const YR = new Date().getFullYear();
+  const YR = (currentPage === 'urssaf2026' && window._urssafAnnee) || new Date().getFullYear();
   const monthNames = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   const caByMonth = {};
   for(let i=1;i<=12;i++) caByMonth[i]=0;
@@ -18782,7 +18812,7 @@ function urssafAnnulerDecl(ym){
 }
 // Mémoriser d'un coup les mois passés pas encore mémorisés (montants actuels de l'appli), après confirmation de la liste
 function urssafDeclarerPasses(){
-  const now = ymCourant(), an = now.slice(0, 4), D = db.urssafDeclarations || {};
+  const now = ymCourant(), an = window._urssafAnnee && currentPage === 'urssaf2026' ? String(window._urssafAnnee) : now.slice(0, 4), D = db.urssafDeclarations || {};
   const mois = []; for(let i = 1; i <= 12; i++){ const ym = an + '-' + String(i).padStart(2, '0'); if(ym < now && !D[ym]) mois.push(ym); }
   if(!mois.length){ showToast('Tous les mois passés sont déjà mémorisés', true); return; }
   const lst = mois.map(ym => '• ' + urssafMoisLabel(ym) + ' : ' + Math.round(urssafLignesMois(ym).reduce((a, l) => a + l.total, 0)) + ' €').join('\n');
