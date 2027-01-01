@@ -689,6 +689,10 @@ if ('serviceWorker' in navigator) {
 #nav-list>:not(.tl-menu),#mobile-nav>:not(.tl-menu):not(.tl-logo){display:none!important}
 .tl-tuile.on{background:var(--accent);color:#000}.tl-tuile.on svg{color:#000}
 .tl-tuile.pris{outline:3px dashed var(--text);outline-offset:2px}
+.tl-tuile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tl-tuile.tl-glisse{opacity:.45;transform:scale(1.06);outline:3px solid var(--accent);outline-offset:2px}
+.tl-tuile.tl-cible{outline:3px dashed var(--accent);outline-offset:2px;background:rgba(255,229,0,.18)}
+body.tl-en-glisse,body.tl-en-glisse *{cursor:grabbing!important}
 .tl-menu:has(.tl-aide) .tl-tuile{border-style:dashed}
 .tl-titre{font-size:12px;color:var(--accent);font-weight:700;margin-top:4px}
 .tl-haut{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid var(--accent)}
@@ -965,7 +969,7 @@ body:not(.solaire) .sidebar-footer{border-top-color:#ffe500;}
       <button onclick="localStorage.removeItem('fath3d_nav');location.reload();" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">🔄 Réinitialiser les menus</button>
       <button onclick="toggleTheme()" id="theme-toggle-btn" style="width: 100%; margin-bottom: 6px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; font-size: 10px; font-family: &quot;Exo 2&quot;, sans-serif; --darkreader-inline-border-short: 1px solid var(--darkreader-border--border); --darkreader-inline-bgimage: none; --darkreader-inline-bgcolor: initial; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-border-short="" data-darkreader-inline-bgimage="" data-darkreader-inline-bgcolor="" data-darkreader-inline-color="">☀️ Thème clair</button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
-      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.83 ✅ (navigation : plus d'écran bloqué)</div>
+      <div style="font-size: 10px; color: var(--muted); text-align: center; font-family: &quot;Space Mono&quot;, monospace; --darkreader-inline-color: var(--darkreader-text--muted, var(--darkreader-text-000000, #e8e6e3));" data-darkreader-inline-color="">FATH 3D — v3.84 ✅ (tuiles : appui long puis glisser pour déplacer)</div>
     </div>
   </nav>
 
@@ -1780,6 +1784,47 @@ function navBasculerRanger(){ _navRanger = !_navRanger; _navPris = null; buildNa
 function navGlisserDebut(e, id){ if(!_navRanger) { e.preventDefault(); return; } _navGlisse = id; e.dataTransfer.effectAllowed = 'move'; }
 function navGlisserSur(e){ if(_navGlisse !== null) e.preventDefault(); }
 function navLacher(e, id){ e.preventDefault(); if(_navGlisse === null) return; navDeplacer(_navGlisse, id); _navGlisse = null; _navPris = null; buildNav(); }
+// Déplacer une tuile comme une appli sur le téléphone : appui long (0,45 s), puis glisser sur une autre tuile, lâcher.
+// Un appui court ouvre la tuile comme avant ; bouger avant la fin de l'appui long = défilement normal.
+(function(){
+  const DELAI = 450, SEUIL = 10;
+  let g = null, finClic = 0;
+  const tuileSous = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.tl-tuile') : null; };
+  const nettoyer = () => {
+    if(!g) return; clearTimeout(g.minuteur);
+    document.querySelectorAll('.tl-glisse,.tl-cible').forEach(e => e.classList.remove('tl-glisse', 'tl-cible'));
+    document.body.classList.remove('tl-en-glisse'); g = null;
+  };
+  document.addEventListener('pointerdown', e => {
+    if(e.button > 0) return;
+    const t = e.target.closest && e.target.closest('.tl-tuile'); if(!t) return;
+    nettoyer();
+    g = {id: t.dataset.tuile, el: t, x: e.clientX, y: e.clientY, actif: false, cible: null, pid: e.pointerId};
+    g.minuteur = setTimeout(() => {
+      if(!g) return; g.actif = true; t.classList.add('tl-glisse'); document.body.classList.add('tl-en-glisse');
+      try { navigator.vibrate && navigator.vibrate(30); } catch(_) {}
+    }, DELAI);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if(!g || e.pointerId !== g.pid) return;
+    if(!g.actif){ if(Math.hypot(e.clientX - g.x, e.clientY - g.y) > SEUIL) nettoyer(); return; }
+    e.preventDefault();
+    const c = tuileSous(e.clientX, e.clientY), id = c && c.dataset.tuile !== g.id ? c.dataset.tuile : null;
+    if(id !== g.cible){ document.querySelectorAll('.tl-cible').forEach(x => x.classList.remove('tl-cible')); if(id) c.classList.add('tl-cible'); g.cible = id; }
+  }, true);
+  // Sur écran tactile, empêcher le défilement pendant qu'on fait glisser une tuile
+  document.addEventListener('touchmove', e => { if(g && g.actif) e.preventDefault(); }, {passive: false, capture: true});
+  document.addEventListener('pointerup', e => {
+    if(!g || e.pointerId !== g.pid) return;
+    const fait = g.actif, de = g.id, vers = g.cible;
+    nettoyer();
+    if(fait){ finClic = Date.now(); if(vers){ navDeplacer(de, vers); buildNav(); showToast('Tuile déplacée', true); } }
+  }, true);
+  document.addEventListener('pointercancel', nettoyer, true);
+  // Après un glisser, le clic qui suit n'ouvre pas la tuile ; pas de menu contextuel sur un appui long
+  document.addEventListener('click', e => { if(Date.now() - finClic < 500 && e.target.closest && e.target.closest('.tl-tuile')){ e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('.tl-tuile')) e.preventDefault(); }, true);
+})();
 function navMenuHTML(mobile){
   const tuiles = navTuiles(), ordre = navOrdreTuiles(), favs = getNavFavorites();
   const parId = Object.fromEntries(tuiles.map(t => [t.id, t]));
@@ -1787,8 +1832,8 @@ function navMenuHTML(mobile){
   const aide = !_navRanger ? '' : `<div class="tl-aide">✋ Mode déplacement : les tuiles ne s’ouvrent pas. ${_navPris === null ? 'Touche une tuile, puis l’endroit où la mettre.' : 'Touche l’endroit où mettre « ' + navEsc(parId[_navPris] ? parId[_navPris].nom : '') + ' ».'} Appuie sur « Terminé » pour revenir.</div>`;
   const grille = ordre.map(id => parId[id]).filter(Boolean).map(t => {
     const on = !_navRanger && t.id === _navTuile;   // une seule tuile allumée : celle qu'on vient d'ouvrir
-    return `<button type="button" class="tl-tuile${on ? ' on' : ''}${_navPris === t.id ? ' pris' : ''}" data-tuile="${navEsc(t.id)}" draggable="${_navRanger}"
-      onclick="navToucherTuile(this.dataset.tuile, ${mobile})" ondragstart="navGlisserDebut(event, this.dataset.tuile)" ondragover="navGlisserSur(event)" ondrop="navLacher(event, this.dataset.tuile)">
+    return `<button type="button" class="tl-tuile${on ? ' on' : ''}${_navPris === t.id ? ' pris' : ''}" data-tuile="${navEsc(t.id)}" draggable="false" title="Maintiens appuyé puis fais glisser pour déplacer"
+      onclick="navToucherTuile(this.dataset.tuile, ${mobile})">
       ${navIcone(t.ic)}<span>${navEsc(t.nom)}</span></button>`;
   }).join('');
   let pages = '';
@@ -1803,7 +1848,6 @@ function navMenuHTML(mobile){
     }).join('') : `<div class="tl-vide">Aucun favori. Touche ☆ à côté d’une page pour l’ajouter ici.</div>`) + '</div>';
   }
   return `<div class="tl-menu${mobile ? ' tl-mobile' : ''}">
-    <button type="button" class="tl-ranger${_navRanger ? ' actif' : ''}" onclick="navBasculerRanger()">${_navRanger ? '✅ Terminé' : 'Déplacer les tuiles'}</button>
     ${aide}${pages ? `<div class="tl-haut">${pages}</div>` : ''}<div class="tl-grille">${grille}</div></div>`;
 }
 function buildNav() {
